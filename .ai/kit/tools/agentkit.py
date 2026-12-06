@@ -1853,19 +1853,25 @@ def parse_version(text: str) -> tuple[int, ...]:
 
 
 def changelog_between(path: Path, old: str, new: str) -> str:
+    """The changelog sections of the versions after `old` up to `new`, oldest version first,
+    the order in which their Migration notes are applied («Migration Notes» in versioning.md)."""
     if not path.exists():
         return ""
-    out, keep = [], False
+    sections: list[tuple[tuple[int, ...], list[str]]] = []
+    current: list[str] | None = None
     for line in read_text(path).split("\n"):
         heading = re.match(r"^## \[?(\d+\.\d+\.\d+)\]?", line)
         if heading:
             version = parse_version(heading.group(1))
-            keep = parse_version(old) < version <= parse_version(new)
+            current = [] if parse_version(old) < version <= parse_version(new) else None
+            if current is not None:
+                sections.append((version, current))
         elif line.startswith("## "):
-            keep = False
-        if keep:
-            out.append(line)
-    return "\n".join(out).strip()
+            current = None
+        if current is not None:
+            current.append(line)
+    sections.sort(key=lambda section: section[0])
+    return "\n\n".join("\n".join(lines).strip() for _, lines in sections)
 
 
 def machine_memory() -> tuple[float | None, float | None]:
@@ -2055,7 +2061,8 @@ def cmd_update(kit: Kit, source: str | None, ref: str | None) -> int:
     for message in profile_update_notices(kit.user_profile, old_defaults, new_defaults):
         print(message)
     if notes:
-        print("\nChangelog since your version (apply every Migration note):\n")
+        print("\nChangelog since your version, oldest version first "
+              "(apply every Migration note in this order):\n")
         print(notes)
     result = subprocess.run([sys.executable, str(KIT_ROOT / "tools" / "agentkit.py"), "sync"], cwd=kit.project)
     return result.returncode

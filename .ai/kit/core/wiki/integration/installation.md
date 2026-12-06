@@ -92,7 +92,7 @@ python .ai/kit/tools/agentkit.py update [--from <kit-repo-url-or-path>] [--ref <
 - From a git URL without `--ref`, the update installs the latest release tag (`vX.Y.Z`), never an unreleased branch; it stops when the source has no release tag. Pass `--ref` to choose a tag or branch explicitly.
 - From a local checkout, the update copies that checkout as it is; check out the wanted version there first (`--ref` is refused).
 
-The update refuses to run when kit files were edited locally, replaces `.ai/kit/`, prints the «Line Endings» lines `.gitattributes` lacks, prints the profile keys the new defaults affect («Profile» in [project-overlay.md](project-overlay.md)), prints the changelog since the installed version, and runs `sync`. Apply every migration step it prints. See [versioning.md](../evolution/versioning.md).
+The update refuses to run when kit files were edited locally, replaces `.ai/kit/`, prints the «Line Endings» lines `.gitattributes` lacks, prints the profile keys the new defaults affect («Profile» in [project-overlay.md](project-overlay.md)), prints the changelog since the installed version, oldest version first, and runs `sync`. Apply every migration step it prints, in the order «Migration Notes» in [versioning.md](../evolution/versioning.md) sets.
 
 ## Remove
 
