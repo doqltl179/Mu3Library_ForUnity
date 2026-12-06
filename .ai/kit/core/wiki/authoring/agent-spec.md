@@ -74,7 +74,7 @@ The tier never names a model. The profile maps tiers to concrete models per tool
 <!-- agentkit:table access -->
 | Access | Meaning |
 |---|---|
-| `read-only` | Reads, searches, and runs read-only commands; never edits project files. Rendered with edit tools removed where the tool supports it |
+| `read-only` | Reads, searches, and runs read-only commands; never edits project files. Rendered, where the tool supports it, with only read, search, shell, and web tools allowed or with edit tools removed, and on some tools without the subagent tool («Mappings» in [tool-adapters.md](../integration/tool-adapters.md)) |
 | `read-write` | May edit files inside its owned scope |
 
 ## Frontmatter
