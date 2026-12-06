@@ -1,10 +1,10 @@
 {
   "_generated": "agentkit:generated; kit integrity manifest, do not edit",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "files": {
-    "CHANGELOG.md": "16cefe44ddd1f9ce023fbfc467c174bf88f6fd6dcdff550680f79a40ab0c8f88",
+    "CHANGELOG.md": "33a9027f7c070dd7233ac391c2b5fa7c4f7a4942db799c6c336bc14cf0b69643",
     "LICENSE": "8e2bfb8804a638467b3148fda822ad072076c4f317f4b9e16ae4ee9139770083",
-    "VERSION": "78b591400c56b7b67b8cb3b2b8a8e65e9093897f02ce0878e6b5405c68620fa7",
+    "VERSION": "7d072b48526b023950e4c48db01e8c273554a6401119f5691e7589ba9bc65d9d",
     "core/START.md": "446ffae58431ff17f178fe323a621d4548d973c2b8573a0f1e9fd28deb224e44",
     "core/agents/CATALOG.md": "1e162c9b49ace9b998e76cf3bfe5937a7fdf52eb36b34c2fda602781b91fc8d3",
     "core/agents/client/android-engineer.md": "e7efdd8f2606054635069ad5ba93a674c1342a248f053afe20e57e00cb64cb31",
@@ -151,7 +151,7 @@
     "core/wiki/integration/README.md": "28dcd38a56b6b477b0669cd7bc42ec4be244cb6891cbac38dc5c0ef1f316020d",
     "core/wiki/integration/installation.md": "c45d6c08893439b2953201869dc8326f2de700a41eb611355165ec933512b2b6",
     "core/wiki/integration/project-overlay.md": "a294e262ad0eaad216ddd2e68cca11b59117289eddb9914e3c1b7912b7d7edc1",
-    "core/wiki/integration/tool-adapters.md": "c45262e2aa45d110fb0ac94a8a092e80a02c7ea5e0bdfb99470b3d794813be2b",
+    "core/wiki/integration/tool-adapters.md": "208532152d49a004d8707b1bfd5f01180401ecf4545e08cee7664c1703ed021c",
     "core/wiki/operating-model/README.md": "fa10f2e83774fa31b816260e968a95c1ab557788c68dc1d81ee112f162eb7227",
     "core/wiki/operating-model/architecture.md": "21b0196fd734244016b33755527acc6c671f7bd03ef1dac97421e9fe3bffb29b",
     "core/wiki/operating-model/concurrency.md": "291b5d2f10d728f2758528f39afa80581df790c193f5e9e6704e3a1aca8b07c2",
