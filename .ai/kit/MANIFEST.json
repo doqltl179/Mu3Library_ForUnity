@@ -1,10 +1,10 @@
 {
   "_generated": "agentkit:generated; kit integrity manifest, do not edit",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "files": {
-    "CHANGELOG.md": "33a9027f7c070dd7233ac391c2b5fa7c4f7a4942db799c6c336bc14cf0b69643",
+    "CHANGELOG.md": "ac9c067ca4baa1f0e1a0c701ece8cb9db6663ae0b2de0657f4307f71d6ad5752",
     "LICENSE": "8e2bfb8804a638467b3148fda822ad072076c4f317f4b9e16ae4ee9139770083",
-    "VERSION": "7d072b48526b023950e4c48db01e8c273554a6401119f5691e7589ba9bc65d9d",
+    "VERSION": "b99b4c7cdf236f59bc9f65d963deaecae3b16a7dad87939cacb9057f7664daee",
     "core/START.md": "446ffae58431ff17f178fe323a621d4548d973c2b8573a0f1e9fd28deb224e44",
     "core/agents/CATALOG.md": "1e162c9b49ace9b998e76cf3bfe5937a7fdf52eb36b34c2fda602781b91fc8d3",
     "core/agents/client/android-engineer.md": "e7efdd8f2606054635069ad5ba93a674c1342a248f053afe20e57e00cb64cb31",
@@ -74,7 +74,7 @@
     "core/skills/kit-skill-add/SKILL.md": "a71f2df00b30bff63a84386499597d935e1b4ff4052639da427c00e46d8fc99d",
     "core/skills/kit-stack-add/SKILL.md": "2b590751587179cb646bf0ef747ddd3e2fb01e5fc2e9a83b1e6d0a3030ab264d",
     "core/skills/kit-trend-scan/SKILL.md": "921000b86a146ad1779c0da7b939a07421688abb07f38bb0b13ef437f61f1cbd",
-    "core/skills/kit-update/SKILL.md": "82da0e18a2a8dc08648a8dc00ed18608155040b683faf3c7c8decac6a87dc0c2",
+    "core/skills/kit-update/SKILL.md": "8d5caeebd359babdaa0966a43366dac2a9d58f69383aab1571328f7a25a5da71",
     "core/skills/kit-upstream-propose/SKILL.md": "874f666967496cdd3229ad5f6df7fde3a07a0bbd04b4a5f209f0049b7fd90332",
     "core/skills/new-content-propose/SKILL.md": "e242778697c5962a9a3600fc3e5db16b0e7dd829de394587755387c9651e352c",
     "core/skills/performance-investigate/SKILL.md": "461e037d63034c4a65ac06f1e8d4c0b3b2637b7d96c2ddc90484920cff70612a",
@@ -147,9 +147,9 @@
     "core/wiki/evolution/freshness-policy.md": "b62dc4951f0f67434fc89c9bdd5bfc5d0c6ebd8fc9dcc295caa11f15d125f79e",
     "core/wiki/evolution/model-calibration.md": "9c78c40c1e66697a73d3d327116cad054badbd1062bb5f03dcfca130ec33affb",
     "core/wiki/evolution/tech-radar.md": "9341fbbfd93f96953dbbbeca24d8191283b9e1df339d18df842b12405ebcb157",
-    "core/wiki/evolution/versioning.md": "8e7be3d7b3f61c8ed1d4fcfd6fa43274bfa75c2974351ab218cc2a4965510773",
+    "core/wiki/evolution/versioning.md": "c5280283dbadb511cdcf6ce1ce3f169b2c0871d7de475b041ed8300a7fa11f00",
     "core/wiki/integration/README.md": "28dcd38a56b6b477b0669cd7bc42ec4be244cb6891cbac38dc5c0ef1f316020d",
-    "core/wiki/integration/installation.md": "c45d6c08893439b2953201869dc8326f2de700a41eb611355165ec933512b2b6",
+    "core/wiki/integration/installation.md": "d524ab0353f71c1ac9bb164f05acf44623a61f37dbbc754d115778779ff1fa3d",
     "core/wiki/integration/project-overlay.md": "a294e262ad0eaad216ddd2e68cca11b59117289eddb9914e3c1b7912b7d7edc1",
     "core/wiki/integration/tool-adapters.md": "208532152d49a004d8707b1bfd5f01180401ecf4545e08cee7664c1703ed021c",
     "core/wiki/operating-model/README.md": "fa10f2e83774fa31b816260e968a95c1ab557788c68dc1d81ee112f162eb7227",
@@ -180,6 +180,6 @@
     "core/wiki/workflows/review.md": "74f92885e7a978fc2c4bbbe842da4fcb06f4b3b88592ef933547b5df7c7ac4b3",
     "core/wiki/workflows/translation.md": "ce20feb7f2541ecb86decf3de5e43cea206fd98b389849e21b11390887d534be",
     "core/wiki/workflows/verification.md": "f51cdbf92607b4ddded43bb95f7705b28f16130e6c24beefd44c98dbd58981f3",
-    "tools/agentkit.py": "634ff5dd8e9a0c8417ce96e2b2de433ac8c92f0b58b381ab1f953573c89bdc9e"
+    "tools/agentkit.py": "eb2227a508c11648954d8c6a6464dd14fcf8a08994ea2a172a54829191c12239"
   }
 }

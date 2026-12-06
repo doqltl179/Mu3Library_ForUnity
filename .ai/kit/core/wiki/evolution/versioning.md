@@ -43,8 +43,9 @@ How the kit itself is versioned and shipped to projects. Project releases follow
 ## Migration Notes
 
 - Written for an agent in an installed project to execute: imperative, one action per step, naming exact files, keys, and commands.
+- A step that skips other steps says whether each of its conditions is judged once for the whole project or separately for each role, file, or entry the skipped steps cover. Why: an agent that judges a per-item condition once for the project also skips the items it does not hold for.
 - Cover renamed or removed agents, skills, stacks, and profile keys, and any generated layout change.
-- `agentkit.py update` prints every changelog section between the installed and the new version; the agent applies each migration step, then runs sync and check.
+- `agentkit.py update` prints every changelog section between the installed and the new version, oldest version first. The agent applies the Migrations from the oldest version to the newest, each in step order, then runs sync and check. Why: a step may rely on an earlier version's Migration having run.
 
 ## Consumer Updates
 
