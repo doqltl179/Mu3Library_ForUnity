@@ -7,6 +7,15 @@ Package release notes remain in:
 - `docs/changelog/CHANGELOG.ko.md`
 - `docs/changelog/CHANGELOG.ja.md`
 
+## 2026-12-06 (agentkit 1.4.0)
+
+### Changed
+- Updated agentkit from 1.2.2 to 1.4.0 (#613). Version 1.3.0 has a dispatched agent work from what its sender already read: a handoff packet gains a `Read set` field, which carries parts of files printed by the new `agentkit.py excerpt` and stamps from `agentkit.py stamp`, and every generated agent file under `.claude/agents/`, `.codex/agents/`, and `.github/agents/` now holds the full text of «Role Protocol» and «Packet» instead of linking those pages. An owner is never run as a fork of the conversation.
+- Version 1.4.0 narrows the tools of the read-only roles. On Claude Code, the agent files of `code-reviewer` and `role-governor`, the read-only roles active here besides `orchestrator`, allow only `Read, Grep, Glob, Bash, PowerShell, WebFetch, WebSearch`, where before they allowed every tool except the edit tools, so these roles no longer get MCP tools, `Skill`, `ToolSearch`, or `Agent`; `orchestrator` keeps every tool except the edit tools. A project adds a tool to that list with `tools.claude` in the role's `[bindings.<agent>]`. By the user's decision neither role gets one: this repository has no project MCP server, and nothing in `.ai/project/` names another tool these roles use. The Codex files of the read-only roles drop `sandbox_mode`, which Codex ignores in an agent file, for an «Access» section that forbids changing files, and the Copilot file of `orchestrator` adds the `agent` tool.
+
+### What an existing checkout needs
+- Nothing.
+
 ## 2026-11-22 (agentkit 1.2.2)
 
 ### Changed
