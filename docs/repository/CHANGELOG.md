@@ -7,6 +7,14 @@ Package release notes remain in:
 - `docs/changelog/CHANGELOG.ko.md`
 - `docs/changelog/CHANGELOG.ja.md`
 
+## 2026-12-06 (agentkit 1.4.2)
+
+### Changed
+- Updated agentkit from 1.4.1 to 1.4.2 (#617), a patch release. «Migration Notes» in the kit's `versioning.md` now says to apply the Migrations of several versions from the oldest version to the newest, each in step order, and that a step which skips other steps states whether each of its conditions is judged once for the whole project or separately for each role, file, or entry; `kit-update` follows that order. `agentkit.py update` now prints the changelog sections since the installed version oldest first, which shows from the next kit update, since an update runs the installed kit's `update`. The release's migration corrects step 1 of 1.4.1's Migration only for a project updating from a version below 1.4.1, so it skips that part here and nothing in `.ai/project/` changes.
+
+### What an existing checkout needs
+- Nothing.
+
 ## 2026-12-06 (agentkit 1.4.1)
 
 ### Changed
