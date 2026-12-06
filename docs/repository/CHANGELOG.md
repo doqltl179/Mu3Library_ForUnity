@@ -7,6 +7,14 @@ Package release notes remain in:
 - `docs/changelog/CHANGELOG.ko.md`
 - `docs/changelog/CHANGELOG.ja.md`
 
+## 2026-12-06 (agentkit 1.4.1)
+
+### Changed
+- Updated agentkit from 1.4.0 to 1.4.1 (#615), a patch release. The kit's `tool-adapters.md` now says that `tools.claude` in a role's binding can also add a tool that the host app or the user's account adds and no project file lists, such as the Claude desktop app's `claude-artifacts` server or a connector on claude.ai, and its migration asks again about such tools, which the question for 1.4.0 did not name. By the user's decision neither `code-reviewer` nor `role-governor` gets one: nothing in `.ai/project/` or elsewhere in the repository points to a source only such a tool can read, such as a claude.ai artifact or a document in a connected drive; its outside links all lead to GitHub. No generated agent file changes.
+
+### What an existing checkout needs
+- Nothing.
+
 ## 2026-12-06 (agentkit 1.4.0)
 
 ### Changed
