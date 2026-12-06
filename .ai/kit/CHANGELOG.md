@@ -4,6 +4,18 @@ All notable changes to the kit. Format: [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-06
+
+### Fixed
+- The `access: read-only` row of «Mappings» in `tool-adapters.md` says that `tools.claude` and `tools.copilot` in a binding can add the tools of a server that the host app or the user's account adds and no project file lists. «Tool Notes» records that a Claude desktop session had the app's own servers, such as `claude-artifacts`, whose `mcp__claude-artifacts__read_artifact` reads a claude.ai artifact, and the connectors the user had connected on claude.ai. Before, step 3 of 1.4.0's Migration named only a project MCP server or a browser, and the row's example was an MCP server's; neither said that a binding can add a tool no project file lists, so such a tool was easy to miss: a project whose design source is a claude.ai artifact first answered step 3 with no extra tool for its reviewer, which then could not read that source. (patch)
+
+### Migration
+1. Skip steps 2 to 5 when step 1 or step 2 of 1.4.0's Migration in `.ai/kit/CHANGELOG.md` leaves no role to check, or when the user already named the tools the host app or the user's account adds while applying step 3 of 1.4.0's Migration.
+2. Search `.ai/project/` for sources that only such a tool can read, such as a claude.ai artifact or a document in a connected drive.
+3. Ask the user, for each role that step 2 of 1.4.0's Migration lists, which tools added by the host app or the user's account it needs, naming the sources found in step 2 above. No project file lists these tools, so the answer to step 3 of 1.4.0's Migration may have left them out. Leave out the tools that step 3 of 1.4.0's Migration leaves out.
+4. Append the tools the user names to `tools.claude` under that role's `[bindings.<agent>]` in `.ai/project/profile.toml`, creating the key when it is missing, for example `tools.claude = ["mcp__claude-artifacts__read_artifact"]`.
+5. Run `agentkit.py sync`, then `agentkit.py check`.
+
 ## [1.4.0] - 2026-12-06
 
 ### Added
