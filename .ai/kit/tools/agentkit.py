@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fnmatch
 import hashlib
 import json
 import os
@@ -32,6 +33,7 @@ GEN_MARK = "agentkit:generated"
 PAYLOAD = ["core", "tools/agentkit.py", "VERSION", "CHANGELOG.md", "LICENSE"]
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+TOOL_NAME_RE = re.compile(r"[A-Za-z0-9_*./-]+")   # A `tools.<tool>` entry in a binding: safe in a comma list and in YAML
 LINK_RE = re.compile(r"(!?\[[^\]\n]*\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
 REGION_RE = re.compile(r"(<!-- agentkit:begin (?P<name>[\w-]+) -->\n)(?P<body>.*?)(<!-- agentkit:end (?P=name) -->)", re.S)
 CONDITION_RE = re.compile(r"\{\{([a-z][a-z-]*)\|([^|{}\n]*)(?:\|([^|{}\n]*))?\}\}")
@@ -39,34 +41,41 @@ SKILL_SCOPES = ["kit-repo"]  # Values of the optional skill field `scope`; skill
 PLATFORMS = ["github", "none"]  # Values of hosting.platform; the profile template's comment on the key owns their meaning.
 
 # Adapter table: the single owner of which files each AI tool reads. Rendered into tool-adapters.md.
+# `agent_context`: the entry file a rendered agent of the tool starts with in its context, when the tool documents one;
+# the agent file's «Protocol» then says that AGENTS.md is already loaded.
 ADAPTERS: dict[str, dict[str, str | None]] = {
     "claude": {
         "entry": "CLAUDE.md (imports AGENTS.md)",
         "agents": ".claude/agents/{name}.md",
+        "agent_context": "CLAUDE.md",
         "skills": ".claude/skills/{name}/",
         "rules": ".claude/rules/stack-{id}.md (paths frontmatter)",
     },
     "codex": {
         "entry": "AGENTS.md (read natively)",
         "agents": ".codex/agents/{name}.toml",
+        "agent_context": None,
         "skills": ".agents/skills/{name}/",
         "rules": None,
     },
     "copilot": {
         "entry": ".github/copilot-instructions.md (points to AGENTS.md)",
         "agents": ".github/agents/{name}.agent.md",
+        "agent_context": None,
         "skills": ".github/skills/{name}/ (only when neither claude nor codex is a target; Copilot also reads their skill folders)",
         "rules": ".github/instructions/stack-{id}.instructions.md (applyTo)",
     },
     "cursor": {
         "entry": "AGENTS.md (read natively)",
         "agents": None,
+        "agent_context": None,
         "skills": None,
         "rules": ".cursor/rules/stack-{id}.mdc (globs)",
     },
     "gemini": {
         "entry": "GEMINI.md (imports AGENTS.md)",
         "agents": None,
+        "agent_context": None,
         "skills": None,
         "rules": None,
     },
@@ -96,9 +105,39 @@ GITATTRIBUTES_LINES = [f"{glob} text=auto eol=lf" for glob in AGENT_FILE_GLOBS]
 # so a changed default never changes a project's branches, hosting, or doc paths («Profile» in project-overlay.md).
 EXPLICIT_SECTIONS = ("policy", "hosting", "docs")
 GLOSSARY_TEMPLATE = "wiki/glossary.md"   # Under core/templates/project/; install never copies it (see overlay_templates).
+# `tools`: the only ones a read-only agent gets. Claude's list also leaves out MCP and app-injected tools, `Skill`, and
+# `ToolSearch`, whose definitions an inheriting agent carries into every dispatch; the role opens a skill's `SKILL.md`
+# from the catalog instead. A listed tool the session does not have, such as `PowerShell` where it is not turned on,
+# is not granted («Tool Notes» in tool-adapters.md).
+# `Kit.tool_allowlist` builds a card's list from these, its dispatch tool, and `tools.<tool>` in its binding.
 READ_ONLY_TOOLS = {
-    "claude": "Edit, Write, NotebookEdit",
-    "copilot": '["read", "search", "execute", "web"]',
+    "claude": ["Read", "Grep", "Glob", "Bash", "PowerShell", "WebFetch", "WebSearch"],
+    "copilot": ["read", "search", "execute", "web"],
+}
+# A read-only agent also goes without its tool's dispatch tool, so it dispatches no subagent (step 7 of «Role Protocol»
+# in delegation.md): both allowlists leave out `Agent` / `agent`. `orchestrator`, and a card that extends it, keeps it:
+# a session started from an agent file, or a custom agent picked as the main chat agent, takes that file's tool limits
+# for the main conversation, where the orchestrator dispatches («Tool Notes» in tool-adapters.md). Copilot adds `agent`
+# to its list; Claude denies only the edit tools instead of listing allowed ones, so the main conversation keeps `Agent`
+# and its other tools.
+DISPATCH_TOOLS = {"copilot": "agent"}
+DISPATCHER = "orchestrator"
+DISPATCHER_DENIED = {"claude": ["Edit", "Write", "NotebookEdit"]}   # `disallowedTools` of a Claude `orchestrator` file
+# Tools that `tools.<tool>` in a read-only role's binding may not add, by the names the tool's docs give them: the edit
+# tools always, and the dispatch tools unless the role dispatches. `check` reads a binding entry, and the tool set before
+# its first `/` (`edit/editFiles`), as a glob and compares case-insensitively, so `*` counts too («Tool Notes» in
+# tool-adapters.md).
+BINDING_DENIED = {
+    "claude": {"edit": ["Edit", "Write", "NotebookEdit"], "dispatch": ["Agent", "Task", "Workflow"]},
+    "copilot": {"edit": ["edit", "MultiEdit", "Write", "NotebookEdit"],
+                "dispatch": ["agent", "custom-agent", "Task", "runSubagent"]},
+}
+# Codex has no per-agent read-only setting: `sandbox_mode` in an agent file does not override the parent session, so a
+# read-only card asks for it in `developer_instructions` instead («Tool Notes» in tool-adapters.md).
+READ_ONLY_INSTRUCTIONS = {
+    "codex": "## Access\n\nThis role is read-only: read, search, and run read-only commands, checks and tests included, "
+             "but do not change the project's files, whether with an edit tool or a shell command. Report the change you "
+             "would make instead.",
 }
 
 
@@ -150,6 +189,16 @@ def glob_re(pattern: str) -> re.Pattern[str]:
 
 def today() -> dt.date:
     return dt.date.today()
+
+
+def parse_date(value: object) -> dt.date | None:
+    """A `YYYY-MM-DD` value as a date; None when it is missing, malformed, or impossible (2020-02-30)."""
+    if value is None or not DATE_RE.match(str(value)):
+        return None
+    try:
+        return dt.date.fromisoformat(str(value))
+    except ValueError:
+        return None
 
 
 # --------------------------------------------------------------------------- frontmatter
@@ -384,6 +433,31 @@ class Kit:
     def bindings(self) -> dict[str, dict]:
         return self.profile.get("bindings", {})
 
+    def tool_allowlist(self, name: str, tool: str) -> list[str] | None:
+        """The tools `name`'s agent file for `tool` allows, or None when that file lists no allowed tools.
+
+        Only an `access: read-only` card gets a list (READ_ONLY_TOOLS), and on Claude only when it does not dispatch;
+        `tools.<tool>` in the card's binding appends tools the project needs, such as an MCP server's.
+        """
+        meta = self.agents[name].meta
+        base = self.agents[meta["extends"]].meta if meta.get("extends") in self.agents else {}
+        if meta.get("access", base.get("access")) != "read-only" or tool not in READ_ONLY_TOOLS:
+            return None
+        dispatches = DISPATCHER in (name, meta.get("extends"))
+        if dispatches and tool in DISPATCHER_DENIED:
+            return None
+        extra = self.bindings().get(name, {}).get("tools", {})
+        extra = extra.get(tool, []) if isinstance(extra, dict) else []
+        return list(dict.fromkeys(READ_ONLY_TOOLS[tool] + ([DISPATCH_TOOLS[tool]] if dispatches else []) + extra))
+
+    def denied_binding_tools(self, name: str, tool: str, entries: list[str]) -> list[str]:
+        """The `entries` of `tools.<tool>` in `name`'s binding that name or match a tool a read-only role never gets."""
+        dispatches = DISPATCHER in (name, self.agents[name].meta.get("extends"))
+        denied = [d.lower() for kind, names in BINDING_DENIED.get(tool, {}).items()
+                  if kind != "dispatch" or not dispatches for d in names]
+        return [e for e in entries
+                if any(fnmatch.fnmatchcase(d, part) for part in {e.lower(), e.lower().split("/")[0]} for d in denied)]
+
     def active_stacks(self) -> list[str]:
         ids = set(self.profile.get("stacks", {}).get("active", []))
         for binding in self.bindings().values():
@@ -586,7 +660,7 @@ class Renderer:
                      else f"`{kit.kit_rel}/` (read-only here)")
         lines += [
             f"- Project: **{title}** — {summary}",
-            f"- Kit: version {kit.version}, {kit_where}. CLI: `{kit.cli} <sync|check|freshness|new|update>`",
+            f"- Kit: version {kit.version}, {kit_where}. CLI: `{kit.cli} <{'|'.join(project_commands())}>`",
             "- Overlay: `.ai/project/` · Owners and skills: `.ai/generated/catalog.md` · "
             "Project wiki: `.ai/project/wiki/README.md` · Lessons: `.ai/project/lessons.md`",
             f"- Human-facing language: `{project.get('language', 'en')}`",
@@ -614,7 +688,28 @@ class Renderer:
         return "\n".join(lines).rstrip() + "\n"
 
     # agents -------------------------------------------------------------
-    def agent_body(self, name: str) -> str:
+    def protocol(self, tool: str) -> str:
+        """The «Protocol» section of an agent file: the full text of the sections every owner follows, so a dispatched
+        agent does not open their pages for them (issue #189)."""
+        wiki = CORE / "wiki" / "operating-model"
+        sections = [(wiki / "delegation.md", "Role Protocol"), (wiki / "handoff-contract.md", "Packet")]
+        links = " and ".join(f"«{heading}» in [{page.name}]({rel(page, self.p)})" for page, heading in sections)
+        parts = ["## Protocol", f"Generated from {links} with their full text: do not open those pages for these sections."]
+        guardrails = [str(g) for g in self.kit.profile.get("project", {}).get("guardrails", [])]
+        for page, heading in sections:
+            text = demote_headings(rewrite_links(section_text(page, heading), page.parent, self.p))
+            # A project rule that replaces this section («Layers and Precedence» in ssot.md) travels with its text.
+            replaced = [g for g in guardrails if g.startswith(f"Replaces «{heading}» in {page.name}:")]
+            if replaced:
+                text += ("\n\nIn this project, «Project Rules» in `AGENTS.md` replaces rules of this section:\n\n"
+                         + "\n".join(f"- {g}" for g in replaced))
+            parts.append(f"### {heading}\n\n{text}")
+        loaded = ADAPTERS[tool].get("agent_context")
+        parts.append("Project facts, commands, and parameters are in `AGENTS.md` «This Project»"
+                     + (f", which this tool loads into your context through `{loaded}`." if loaded else "."))
+        return "\n\n".join(parts)
+
+    def agent_body(self, name: str, tool: str, read_only: bool = False) -> str:
         kit = self.kit
         doc = kit.agents[name]
         parts = []
@@ -633,11 +728,9 @@ class Renderer:
                          + demote_headings(rewrite_links(base_body.strip("\n"), base.path.parent, self.p)))
         else:
             parts.append(rewrite_links(without_skills(doc.body, excluded).strip("\n"), doc.path.parent, self.p))
-        wiki = CORE / "wiki" / "operating-model"
-        parts.append("## Protocol\n\n"
-                     f"- Act under the role protocol in [delegation.md]({rel(wiki / 'delegation.md', self.p)}) "
-                     f"and return results in the shape defined in [handoff-contract.md]({rel(wiki / 'handoff-contract.md', self.p)}).\n"
-                     "- Project facts, commands, and parameters are in `AGENTS.md` «This Project».")
+        if read_only and tool in READ_ONLY_INSTRUCTIONS:
+            parts.append(READ_ONLY_INSTRUCTIONS[tool])
+        parts.append(self.protocol(tool))
         binding = kit.bindings().get(name, {})
         lines = ["## Project Binding", ""]
         paths = binding.get("paths", [])
@@ -667,34 +760,38 @@ class Renderer:
         sources = [self.src(doc.path)]
         if meta.get("extends") in kit.agents:
             sources.insert(0, self.src(kit.agents[meta["extends"]].path))
-        sources.append(".ai/project/profile.toml")
+        wiki = CORE / "wiki" / "operating-model"
+        sources += [self.src(wiki / "delegation.md"), self.src(wiki / "handoff-contract.md"), ".ai/project/profile.toml"]
         marker = md_marker(kit, sources)
-        body = self.agent_body(name)
         desc = meta.get("description", "")
         read_only = meta.get("access") == "read-only"
+        dispatches = DISPATCHER in (name, meta.get("extends"))
         tier = meta.get("tier", "")
         models = kit.profile.get("models", {})
         if "claude" in targets:
             fm = ["---", f"name: {name}", f"description: {yaml_str(desc)}"]
             if models.get("claude", {}).get(tier):
                 fm.append(f"model: {models['claude'][tier]}")
-            if read_only:
-                fm.append(f"disallowedTools: {READ_ONLY_TOOLS['claude']}")
-            self.add(f".claude/agents/{name}.md", "\n".join(fm + ["---", marker, "", body]))
+            allowed = kit.tool_allowlist(name, "claude")
+            if allowed:
+                fm.append(f"tools: {', '.join(allowed)}")
+            elif read_only and dispatches:
+                fm.append(f"disallowedTools: {', '.join(DISPATCHER_DENIED['claude'])}")
+            self.add(f".claude/agents/{name}.md", "\n".join(fm + ["---", marker, "", self.agent_body(name, "claude")]))
         if "copilot" in targets:
             fm = ["---", f"name: {name}", f"description: {yaml_str(desc)}"]
-            if read_only:
-                fm.append(f"tools: {READ_ONLY_TOOLS['copilot']}")
+            allowed = kit.tool_allowlist(name, "copilot")
+            if allowed:
+                fm.append(f"tools: {json.dumps(allowed)}")
             if models.get("copilot", {}).get(tier):
                 fm.append(f"model: {yaml_str(models['copilot'][tier])}")
-            self.add(f".github/agents/{name}.agent.md", "\n".join(fm + ["---", marker, "", body]))
+            self.add(f".github/agents/{name}.agent.md", "\n".join(fm + ["---", marker, "", self.agent_body(name, "copilot")]))
         if "codex" in targets:
+            body = self.agent_body(name, "codex", read_only)
             lines = [f"# {GEN_MARK} from {', '.join(sources)}. Do not edit: change the source, then run `{kit.cli} sync`.",
                      f"name = {json.dumps(name)}", f"description = {json.dumps(desc, ensure_ascii=False)}"]
             if models.get("codex", {}).get(tier):
                 lines.append(f"model = {json.dumps(models['codex'][tier])}")
-            if read_only:
-                lines.append('sandbox_mode = "read-only"')
             if "'''" in body:
                 escaped = body.replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
                 lines.append(f'developer_instructions = """\n{escaped}"""')
@@ -851,9 +948,11 @@ class Renderer:
                 self.regions.setdefault(readme, {})["index"] = body
 
     def adapter_table(self) -> str:
-        lines = ["| Tool | Entry | Agents | Skills | Path-scoped stack rules |", "|---|---|---|---|---|"]
+        lines = ["| Tool | Entry | Agents | Loaded into agents | Skills | Path-scoped stack rules |",
+                 "|---|---|---|---|---|---|"]
         for tool, spec in ADAPTERS.items():
-            cells = [f"`{v}`" if v else "—" for v in (spec["entry"], spec["agents"], spec["skills"], spec["rules"])]
+            keys = ("entry", "agents", "agent_context", "skills", "rules")
+            cells = [f"`{spec[k]}`" if spec[k] else "—" for k in keys]
             lines.append(f"| `{tool}` | " + " | ".join(table_cell(c) for c in cells) + " |")
         return "\n".join(lines) + "\n"
 
@@ -964,8 +1063,8 @@ def validate(kit: Kit, report: Report) -> None:
         vol, rev = doc.meta.get("volatility"), doc.meta.get("reviewed", "")
         if vol and vol not in kit.cadence:
             report.error(f"{where}: unknown volatility '{vol}'")
-        if rev and not DATE_RE.match(str(rev)):
-            report.error(f"{where}: reviewed must be YYYY-MM-DD")
+        if rev and not parse_date(rev):
+            report.error(f"{where}: reviewed must be a real date in YYYY-MM-DD")
         if doc.origin == "project" and bool(vol) != bool(rev):
             report.warn(f"{where}: freshness tracks an overlay file only with both 'volatility' and 'reviewed'; add the "
                         f"missing one or remove '{'volatility' if vol else 'reviewed'}'")
@@ -1047,6 +1146,24 @@ def validate_profile(kit: Kit, report: Report) -> None:
                 report.error(f"profile [bindings.{agent}].commands: unknown command '{command}' (define it under [commands])")
             elif not prof["commands"][command]:
                 report.warn(f"profile [bindings.{agent}].commands: '{command}' is empty")
+        tools = binding.get("tools", {})
+        if not isinstance(tools, dict):
+            report.error(f"profile [bindings.{agent}].tools: must be a table of tool lists, such as tools.claude = [...]")
+            tools = {}
+        for tool, names in tools.items():
+            where = f"profile [bindings.{agent}].tools.{tool}"
+            if tool not in ADAPTERS:
+                report.error(f"{where}: unknown tool")
+            elif not isinstance(names, list) or not all(isinstance(n, str) and TOOL_NAME_RE.fullmatch(n) for n in names):
+                report.error(f"{where}: must be a list of tool names made of letters, digits, and _ * . / -")
+            elif tool not in READ_ONLY_TOOLS:
+                report.warn(f"{where}: has no effect, since agentkit writes no per-agent tool list for {tool}")
+            elif agent in kit.agents and kit.tool_allowlist(agent, tool) is None:
+                report.warn(f"{where}: has no effect, since the {tool} file of {agent} lists no allowed tools: only "
+                            "read-only roles get a list, and on claude not orchestrator or a card that extends it")
+            elif agent in kit.agents and (denied := kit.denied_binding_tools(agent, tool, names)):
+                report.error(f"{where}: {', '.join(denied)}: a read-only role gets no edit tool, and no dispatch tool "
+                             f"unless it is {DISPATCHER} or extends it")
     for stack in [*prof.get("stacks", {}).get("active", []), *prof.get("stack_paths", {})]:
         if stack not in kit.stacks:
             report.error(f"profile: unknown stack '{stack}'")
@@ -1262,18 +1379,190 @@ def check_drift(kit: Kit, renderer: Renderer, report: Report) -> None:
             report.error(f"generated region out of date in {rel(path, kit.project)} (run sync)")
 
 
+def review_due(kit: Kit, meta: dict) -> tuple[str, dt.date] | None:
+    """The volatility and review due date of a file's frontmatter, or None when it is not tracked."""
+    vol, reviewed = meta.get("volatility"), parse_date(meta.get("reviewed"))
+    if not isinstance(vol, str) or vol not in kit.cadence or not reviewed:
+        return None
+    return vol, reviewed + dt.timedelta(days=kit.cadence[vol])
+
+
 def overdue(kit: Kit, include_core: bool) -> list[tuple[dt.date, str, str]]:
     rows = []
     docs = [*kit.agents.values(), *kit.skills.values(), *kit.stacks.values(), *kit.pages]
     for doc in docs:
         if doc.origin == "core" and not include_core:
             continue
-        vol, rev = doc.meta.get("volatility"), doc.meta.get("reviewed")
-        if vol not in kit.cadence or not rev or not DATE_RE.match(str(rev)):
-            continue
-        due = dt.date.fromisoformat(str(rev)) + dt.timedelta(days=kit.cadence[vol])
-        rows.append((due, vol, rel(doc.path, kit.project)))
+        tracked = review_due(kit, doc.meta)
+        if tracked:
+            rows.append((tracked[1], tracked[0], rel(doc.path, kit.project)))
     return sorted(rows)
+
+
+# --------------------------------------------------------------------------- excerpts and stamps
+
+STAMP_LEN = 12           # Hex digits of file_hash in a stamp; MANIFEST.json holds the full digest of the same hash.
+EXCERPT_MAX_LINES = 80   # A longer excerpt is refused, so a packet carries the path and stamp instead of a long paste.
+STAMP_RE = re.compile(r"^(?P<path>.+)@(?P<hash>[0-9a-f]{6,64})$")
+SPAN_RE = re.compile(r"^(?P<path>.+):(?P<start>\d+)-(?P<end>\d+)$")
+HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")
+FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+
+
+def project_file(kit: Kit, raw: str) -> tuple[Path, str] | None:
+    """The file and its project-relative path; stamps use that path so they compare across checkouts and worktrees."""
+    path = Path(raw) if Path(raw).is_absolute() else kit.project / raw
+    try:
+        relpath = posix(path.resolve().relative_to(kit.project.resolve()))
+        return (path, relpath) if path.is_file() else None
+    except (ValueError, OSError):  # outside the project, or a name the file system rejects
+        return None
+
+
+def parse_ref(kit: Kit, ref: str) -> tuple[str, str | None, tuple[int, int] | None]:
+    """Split `<path>`, `<path>#<Section>`, or `<path>:<start>-<end>` into the path, section, and line span.
+    A file name may contain `#`, so the reference splits at the first `#` whose left part is a file."""
+    if project_file(kit, ref):
+        return ref, None, None
+    span = SPAN_RE.match(ref)
+    if span and project_file(kit, span["path"]):
+        return span["path"], None, (int(span["start"]), int(span["end"]))
+    for mark in re.finditer("#", ref):
+        if project_file(kit, ref[:mark.start()]):
+            return ref[:mark.start()], ref[mark.end():].strip(), None
+    if span:
+        return span["path"], None, (int(span["start"]), int(span["end"]))
+    path, sep, section = ref.partition("#")
+    return path, (section.strip() if sep else None), None
+
+
+def stamp_of(path: Path, relpath: str) -> str:
+    return f"{relpath}@{file_hash(path)[:STAMP_LEN]}"
+
+
+def markdown_headings(lines: list[str]) -> list[tuple[int, str, int]]:
+    """(line index, heading text, level) of each heading outside frontmatter and fenced code blocks."""
+    start = 0
+    if lines and lines[0] == "---":
+        start = next((i + 1 for i in range(1, len(lines)) if lines[i] == "---"), 0)
+    headings, fence = [], ""
+    for i in range(start, len(lines)):
+        marker = FENCE_RE.match(lines[i])
+        run, rest = (marker.group(1), lines[i][marker.end():]) if marker else ("", "")
+        if fence:
+            if run[:1] == fence[0] and len(run) >= len(fence) and not rest.strip():
+                fence = ""
+            continue
+        if run and not (run[0] == "`" and "`" in rest):  # a backtick in the info string makes it inline code
+            fence = run
+            continue
+        heading = HEADING_RE.match(lines[i])
+        if heading:
+            headings.append((i, heading.group(2), len(heading.group(1))))
+    return headings
+
+
+def section_span(lines: list[str], heading: str) -> tuple[int, int, int] | None:
+    """The first and end line indexes of the first section named `heading`, which runs to the next heading of the same
+    or a higher level, and how many sections have that name; None when none does."""
+    headings = markdown_headings(lines)
+    matches = [h for h in headings if h[1] == heading]
+    if not matches:
+        return None
+    first, _, level = matches[0]
+    end = next((i for i, _, lv in headings if i > first and lv <= level), len(lines))
+    return first, end, len(matches)
+
+
+def section_text(path: Path, heading: str) -> str:
+    """The body of the first Markdown section named `heading` in a kit file, without its heading line."""
+    lines = read_text(path).split("\n")
+    span = section_span(lines, heading)
+    if not span:
+        raise SystemExit(f"agentkit: section «{heading}» not found in {path}; agent files render it")
+    return "\n".join(lines[span[0] + 1:span[1]]).strip("\n")
+
+
+def excerpt_lines(kit: Kit, ref: str) -> tuple[bool, list[str]]:
+    """The excerpt block for one reference, and whether it succeeded."""
+    raw, section, span = parse_ref(kit, ref)
+    found = project_file(kit, raw)
+    if not found:
+        return False, [f"error: {raw}: no such file inside the project"]
+    path, relpath = found
+    try:
+        text = read_text(path)
+    except UnicodeDecodeError:
+        return False, [f"error: {relpath}: not a UTF-8 text file"]
+    lines = text.split("\n")[:-1] if text.endswith("\n") else text.split("\n")
+    label, body, notes = relpath, lines, []
+    if section is not None:
+        found_span = section_span(lines, section)
+        if not found_span:
+            names = ", ".join(f"«{h[1]}»" for h in markdown_headings(lines)) or "none"
+            return False, [f"error: {relpath}: no section «{section}»; its sections: {names}"]
+        first, end, count = found_span
+        label, body = f"{relpath}#{section}", lines[first:end]
+        if count > 1:
+            notes.append(f"note: {count} sections are named «{section}»; this is the first")
+    elif span:
+        first, last = span
+        if first < 1 or last < first or first > len(lines):
+            return False, [f"error: {relpath}: lines {first}-{last} are outside its {len(lines)} lines"]
+        last = min(last, len(lines))
+        label, body = f"{relpath}:{first}-{last}", lines[first - 1:last]
+    body = list(body)
+    while body and not body[-1].strip():
+        body.pop()
+    out = [f"excerpt: {label}", f"stamp: {stamp_of(path, relpath)}"]
+    meta, _ = parse_frontmatter(text)
+    tracked = review_due(kit, meta or {})
+    if tracked:
+        vol, due = tracked
+        state = "overdue" if due < today() else "current"
+        out.append(f"freshness: {vol}, reviewed {meta['reviewed']}, review due {due.isoformat()} ({state})")
+    out += notes
+    if len(body) > EXCERPT_MAX_LINES:
+        out.append(f"not excerpted: {len(body)} lines, over the limit of {EXCERPT_MAX_LINES}; "
+                   "pass the path and stamp and name the part to read, or excerpt smaller sections")
+    else:
+        fence = "`" * max(3, max((len(run) for run in re.findall(r"`+", "\n".join(body))), default=0) + 1)
+        out += [fence, *body, fence]
+    return True, out
+
+
+def cmd_excerpt(kit: Kit, refs: list[str]) -> int:
+    status = 0
+    for ref in refs:
+        ok, lines = excerpt_lines(kit, ref)
+        status = status if ok else 1
+        print("\n".join(lines) + "\n")
+    return status
+
+
+def cmd_stamp(kit: Kit, items: list[str], check: bool) -> int:
+    status = 0
+    for item in items:
+        if not check:
+            found = project_file(kit, parse_ref(kit, item)[0])
+            print(stamp_of(*found) if found else f"error: {item}: no such file inside the project")
+            status = status if found else 1
+            continue
+        stamp = STAMP_RE.match(item)
+        if not stamp:
+            print(f"error: {item}: not a stamp (<path>@<hash>)")
+            status = 1
+            continue
+        found = project_file(kit, stamp["path"])
+        if not found:
+            print(f"missing {item}")
+            status = 1
+        elif file_hash(found[0]).startswith(stamp["hash"]):
+            print(f"ok      {item}")
+        else:
+            print(f"changed {item} (now {stamp_of(*found)})")
+            status = 1
+    return status
 
 
 def load_manifest(kit: Kit) -> list[str]:
@@ -1778,10 +2067,18 @@ def default_project() -> Path:
     return KIT_ROOT.parent.parent if KIT_ROOT.parent.name == ".ai" else KIT_ROOT
 
 
-def main(argv: list[str] | None = None) -> int:
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
+# Subcommands the CLI line in AGENTS.md «This Project» leaves out: `install` runs from a kit checkout against a target
+# directory, not inside the project that the line describes.
+CLI_LINE_OMITS = frozenset({"install"})
+
+
+def project_commands() -> list[str]:
+    """The subcommands the CLI line in AGENTS.md lists, read from the parser in its order so the two cannot drift."""
+    sub = next(a for a in build_parser()._actions if isinstance(a, argparse._SubParsersAction))
+    return [name for name in sub.choices if name not in CLI_LINE_OMITS]
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agentkit", description=__doc__.split("\n")[0])
     parser.add_argument("--project", help="project root (default: inferred from the kit location)")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1792,6 +2089,17 @@ def main(argv: list[str] | None = None) -> int:
     fresh.add_argument("--all", action="store_true", help="show every tracked file, not only overdue ones")
     fresh.add_argument("--strict", action="store_true", help="exit 1 when any file is overdue")
     fresh.add_argument("--kit", action="store_true", help="include kit files in an installed project")
+    exc = sub.add_parser("excerpt", help="print sections or line ranges of files from the current checkout, "
+                                         "each with its stamp and review state, for a handoff packet; a part over "
+                                         f"{EXCERPT_MAX_LINES} lines prints its stamp only")
+    exc.add_argument("refs", nargs="+", metavar="REF",
+                     help="<path>, <path>#<Section> (a Markdown heading), or <path>:<start>-<end>; "
+                          "paths are relative to the project root")
+    stp = sub.add_parser("stamp", help="print the stamp (<path>@<hash>) of files, or check stamps against the "
+                                       "current checkout")
+    stp.add_argument("items", nargs="+", metavar="PATH_OR_STAMP")
+    stp.add_argument("--check", action="store_true",
+                     help="report each stamp as ok, changed, or missing; exit 1 unless every stamp is ok")
     new = sub.add_parser("new", help="scaffold a plan, page, agent, skill, or stack from core/templates")
     new.add_argument("kind", choices=["plan", "page", "agent", "skill", "stack"])
     new.add_argument("name")
@@ -1806,7 +2114,14 @@ def main(argv: list[str] | None = None) -> int:
     upd = sub.add_parser("update", help="replace the installed kit with a newer version")
     upd.add_argument("--from", dest="source", help="kit repository git URL or local checkout (default: evolution.upstream)")
     upd.add_argument("--ref", help="tag or branch to install from a git URL (default: the latest vX.Y.Z release tag)")
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    args = build_parser().parse_args(argv)
 
     if args.command == "install":
         return cmd_install(args.target, args.tools)
@@ -1820,6 +2135,10 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_capacity(kit)
     if args.command == "freshness":
         return cmd_freshness(kit, args.all, args.strict, args.kit)
+    if args.command == "excerpt":
+        return cmd_excerpt(kit, args.refs)
+    if args.command == "stamp":
+        return cmd_stamp(kit, args.items, args.check)
     if args.command == "new":
         return cmd_new(kit, args)
     if args.command == "update":

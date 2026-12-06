@@ -16,6 +16,7 @@ This project uses agentkit: a shared wiki of rules, agent roles, skills, and sta
 
 | You are about to… | Open |
 |---|---|
+| Work on one unit dispatched to you as a rendered agent | «Role Protocol» in [delegation.md](.ai/kit/core/wiki/operating-model/delegation.md), unless your card already holds it; instead of the request lifecycle and routing rows |
 | Handle any request from start to report | [request-lifecycle.md](.ai/kit/core/wiki/operating-model/request-lifecycle.md) |
 | Choose who does the work | [routing.md](.ai/kit/core/wiki/operating-model/routing.md), then `.ai/generated/catalog.md` |
 | Act as an owner, delegate, or hand off | [delegation.md](.ai/kit/core/wiki/operating-model/delegation.md), [handoff-contract.md](.ai/kit/core/wiki/operating-model/handoff-contract.md) |
@@ -49,13 +50,13 @@ Each line's full rule lives on the linked page.
 - Each unit: issue first, its own task branch (in its own worktree when units run at the same time) from the integration branch, pull request back into it — [request-lifecycle.md](.ai/kit/core/wiki/operating-model/request-lifecycle.md)
 - Never commit directly to a protected branch — [git-workflow.md](.ai/kit/core/wiki/workflows/git-workflow.md)
 - One fact, one owner: link instead of copying; never edit generated or kit files — [ssot.md](.ai/kit/core/wiki/principles/ssot.md)
-- Read narrowly and answer with the smallest complete result — [context-budget.md](.ai/kit/core/wiki/operating-model/context-budget.md)
+- Read narrowly, do not reread what you already have unless it changed, and answer with the smallest complete result — [context-budget.md](.ai/kit/core/wiki/operating-model/context-budget.md)
 - Report to the user in the language set by `project.language` — [handoff-contract.md](.ai/kit/core/wiki/operating-model/handoff-contract.md)
 
 ## This Project
 
 - Project: **Mu3Library_ForUnity** — Reusable Unity UPM packages (Addressables, Base, DI, Input System, Localization, Notifications, Steam, URP, Watermelon Game) that external Unity projects install through Git URLs; the tools generate the Unity projects that exercise them from the configs in tools/unity-projects.
-- Kit: version 1.2.2, `.ai/kit/` (read-only here). CLI: `python .ai/kit/tools/agentkit.py <sync|check|freshness|new|update>`
+- Kit: version 1.4.0, `.ai/kit/` (read-only here). CLI: `python .ai/kit/tools/agentkit.py <sync|check|capacity|freshness|excerpt|stamp|new|update>`
 - Overlay: `.ai/project/` · Owners and skills: `.ai/generated/catalog.md` · Project wiki: `.ai/project/wiki/README.md` · Lessons: `.ai/project/lessons.md`
 - Human-facing language: `ko`
 
