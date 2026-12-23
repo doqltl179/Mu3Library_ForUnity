@@ -15,6 +15,9 @@ This changelog tracks package release changes only. Repository development workf
 
 ## [Unreleased]
 
+### Fixed
+- DI: a core destroyed while it prepares on the UniTask path leaves `CoreRoot` and disposes its scope (#619). When its `PrepareCoreAsync` waited in a way that ends inside the `Cancel` call, such as with `cancelImmediately: true` or `AttachExternalCancellation(token)`, `CoreBase.OnDestroy` threw a `NullReferenceException` before that: the core's services were not disposed, and loading its scene again logged "Core is already exist" and left the new core uninitialized.
+
 ## [steam/0.4.0] - 2026-11-25
 
 ### Added
