@@ -98,6 +98,31 @@ namespace Mu3Library.Tests
                 return Routine(onSucceed);
             }
         }
+#else
+        // Prepares until its token is canceled, with a wait that ends inside the Cancel call
+        // instead of on the next frame.
+        private sealed class CanceledAtOnceCore : CoreBase
+        {
+            public readonly DisposableService Service = new();
+
+            protected override void ConfigureContainer()
+            {
+                RegisterInstance(Service);
+            }
+
+            protected override async UniTask<bool> PrepareCoreAsync(CancellationToken token)
+            {
+                await UniTask.WaitUntil(() => false, cancellationToken: token, cancelImmediately: true);
+                return true;
+            }
+        }
+
+        private sealed class DisposableService : IDisposable
+        {
+            public bool IsDisposed { get; private set; }
+
+            public void Dispose() => IsDisposed = true;
+        }
 #endif
 
         private static readonly Regex _interruptedWarning = new("Core prepare was interrupted");
@@ -440,6 +465,28 @@ namespace Mu3Library.Tests
             Assert.IsFalse(core.IsPreparing);
             Assert.AreEqual(1, core.StartCount);
             Assert.AreEqual(0, core.PreparedCount);
+        }
+
+        [UnityTest]
+        public IEnumerator Prepare_DestroyedWhileWaitCancelsAtOnce_LeavesRootAndDisposesScope()
+        {
+            CanceledAtOnceCore core = CreateCore<CanceledAtOnceCore>();
+            yield return WaitUntil(() => core.IsPreparing, "the core started preparing");
+
+            LogAssert.Expect(LogType.Warning, new Regex("Core prepare canceled"));
+            Object.Destroy(core.gameObject);
+            yield return null;
+
+            Assert.IsFalse(CoreRoot.Instance.HasCore<CanceledAtOnceCore>(), "The destroyed core left the root.");
+            Assert.IsTrue(core.Service.IsDisposed, "The destroyed core disposed its scope.");
+            Assert.IsFalse(core.IsPreparing);
+            Assert.IsFalse(core.IsPrepared);
+
+            // What loading the core's scene again does.
+            CanceledAtOnceCore next = CreateCore<CanceledAtOnceCore>();
+
+            Assert.IsTrue(CoreRoot.Instance.HasCore<CanceledAtOnceCore>());
+            Assert.IsTrue(next.IsInitialized, "The next core of the same type registered.");
         }
 #endif
     }

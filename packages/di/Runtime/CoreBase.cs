@@ -258,12 +258,18 @@ namespace Mu3Library.DI
 
         private void StopPrepareCore()
         {
-            if (_prepareCoreCts != null)
+            CancellationTokenSource cts = _prepareCoreCts;
+            if (cts == null)
             {
-                _prepareCoreCts.Cancel();
-                _prepareCoreCts.Dispose();
-                _prepareCoreCts = null;
+                return;
             }
+
+            // A wait that answers the token at once ends the preparation inside Cancel, and the
+            // handler's finally clears the field too, so the source is taken out of it first.
+            _prepareCoreCts = null;
+
+            cts.Cancel();
+            cts.Dispose();
         }
 #else
         private IEnumerator PrepareCoreHandler(int generation)
