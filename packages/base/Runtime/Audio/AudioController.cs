@@ -52,6 +52,14 @@ namespace Mu3Library.Audio
         private bool _isPaused = false;
         public bool IsPaused => _isPaused;
 
+        private bool _isFadedOut = false;
+
+        /// <summary>
+        /// True from <see cref="PauseFadedOut"/> until the sound plays, resumes, or stops. The end of
+        /// a pause menu leaves such a sound paused, since the fade-out ended it on purpose.
+        /// </summary>
+        internal bool IsFadedOut => _isFadedOut;
+
         private float _normalizedTime => _source.clip != null && _source.clip.length > 0f
             ? _source.time / _source.clip.length
             : 0f;
@@ -67,6 +75,12 @@ namespace Mu3Library.Audio
 
         /// <summary>True while waiting between loop cycles.</summary>
         public bool IsInLoopInterval => _isInLoopInterval;
+
+        /// <summary>
+        /// True while the sound has something left to play: it plays, is paused, or waits between
+        /// loop cycles.
+        /// </summary>
+        internal bool IsUnderWay => IsPlaying || _isPaused || _isInLoopInterval;
 
         /// <summary>
         /// True after all loop cycles have finished naturally,
@@ -200,6 +214,7 @@ namespace Mu3Library.Audio
         public void Play()
         {
             _isPaused = false;
+            _isFadedOut = false;
             _isCompleted = false;
 
             StopLoop();
@@ -211,6 +226,7 @@ namespace Mu3Library.Audio
         public void Stop()
         {
             _isPaused = false;
+            _isFadedOut = false;
 
             StopFade();
             StopLoop();
@@ -227,9 +243,19 @@ namespace Mu3Library.Audio
             _source.Pause();
         }
 
+        /// <summary>
+        /// Pauses the sound at the end of a fade-out, which marks it <see cref="IsFadedOut"/>.
+        /// </summary>
+        internal void PauseFadedOut()
+        {
+            _isFadedOut = true;
+            Pause();
+        }
+
         public void UnPause()
         {
             _isPaused = false;
+            _isFadedOut = false;
             _source.UnPause();
         }
 

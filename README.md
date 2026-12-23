@@ -327,7 +327,7 @@ void Start()
 }
 ```
 
-Fades, ducks, loop intervals, and the gap between playlist tracks advance on unscaled time by default, so they keep running while `Time.timeScale` is 0, as the sources themselves keep playing then. Set `_audioManager.TimeMode = TimeMode.Scaled;` to have them follow the game's time scale. `PlayBgm`, `PlayBgmForce`, and `TransitionBgm` end a running BGM playlist, as `StopBgm` does.
+Fades, ducks, loop intervals, and the gap between playlist tracks advance on unscaled time by default, so they keep running while `Time.timeScale` is 0, as the sources themselves keep playing then. Set `_audioManager.TimeMode = TimeMode.Scaled;` to have them follow the game's time scale. `PlayBgm`, `PlayBgmForce`, and `TransitionBgm` end a running BGM playlist, as `StopBgm` does. `FadeOutBgm` ends in a pause that also holds back the next track of a playlist: `FadeInBgm` resumes the BGM and `PlayBgm` starts it again, while `UnPause` and `UnPauseBgm`, as when a pause menu closes, leave it silent.
 
 ### Addressables
 `AddressablesManager`, which loads and caches assets by key and runs catalog checks and updates one call at a time, moved to the separate Addressables package: see its [README](packages/addressables/README.md) for its use. Base keeps the Addressables scene loading of the Scene Loader below.

@@ -22,34 +22,78 @@ namespace Mu3Library.Audio
 
 
 
-        public void FadeInBgm(float fadeTime = 1.0f)
+        /// <summary>
+        /// Fades the BGM in, and resumes it first when a pause or <see cref="FadeOutBgm"/> left it paused.
+        /// Between two tracks of a playlist it lets the playlist go on, whose next track starts at full
+        /// volume.
+        /// </summary>
+        public void FadeInBgm(float fadeTime = 1.0f) => FadeInBgmInternal(fadeTime, null);
+
+        /// <summary>
+        /// The fade-in body the callback and the UniTask paths share. Returns the controller that
+        /// fades, null when there is no BGM, and reports the end of the fade-in.
+        /// </summary>
+        private AudioController FadeInBgmInternal(float fadeTime, Action onFadedIn)
         {
-            if (_bgmMainController == null)
+            AudioController controller = _bgmMainController;
+            if (controller == null)
             {
-                return;
+                return null;
             }
-            else if (_bgmMainController.IsPaused)
+            else if (controller.IsPaused)
             {
-                _bgmMainController.UnPause();
+                controller.UnPause();
             }
-            else if (!_bgmMainController.IsPlaying && !_bgmMainController.IsInLoopInterval)
+            else if (!controller.IsPlaying && !controller.IsInLoopInterval && !_isPlaylistWaitingInterval)
             {
-                _bgmMainController.Play();
+                controller.Play();
             }
 
-            _bgmMainController.FadeIn(fadeTime);
+            // Nothing is audible between two playlist tracks, so the fade ends at once there.
+            controller.FadeIn(_isPlaylistWaitingInterval ? 0.0f : fadeTime, onFadedIn);
+
+            return controller;
         }
 
-        public void FadeOutBgm(float fadeTime = 1.0f)
+        /// <summary>
+        /// Fades the BGM out and pauses it, which also holds back the next track of a running playlist.
+        /// <see cref="FadeInBgm"/> resumes it, while <see cref="UnPause"/> and <see cref="UnPauseBgm"/>
+        /// leave it paused.
+        /// </summary>
+        public void FadeOutBgm(float fadeTime = 1.0f) => FadeOutBgmInternal(fadeTime, null);
+
+        /// <summary>
+        /// The fade-out body the callback and the UniTask paths share. Returns the controller that
+        /// fades, null when nothing plays, and reports the end of the fade-out.
+        /// </summary>
+        private AudioController FadeOutBgmInternal(float fadeTime, Action onFadedOut)
         {
-            // IsCompleted covers: finished naturally or Stop() was called.
-            // FadeOut() already handles IsInLoopInterval by calling the callback immediately.
-            if (_bgmMainController == null || _bgmMainController.IsCompleted)
+            AudioController controller = _bgmMainController;
+            if (controller == null)
             {
-                return;
+                return null;
             }
 
-            _bgmMainController.FadeOut(fadeTime, _bgmMainController.Pause);
+            // IsCompleted covers: finished naturally or Stop() was called.
+            // FadeOut() already handles IsInLoopInterval by calling the callback immediately.
+            if (controller.IsCompleted)
+            {
+                // Nothing is audible between two playlist tracks, but the pause holds the next one back.
+                if (_isPlaylistWaitingInterval)
+                {
+                    controller.PauseFadedOut();
+                }
+
+                return null;
+            }
+
+            controller.FadeOut(fadeTime, () =>
+            {
+                controller.PauseFadedOut();
+                onFadedOut?.Invoke();
+            });
+
+            return controller;
         }
 
         public void PauseBgm()
@@ -258,9 +302,13 @@ namespace Mu3Library.Audio
             }
         }
 
+        /// <summary>
+        /// Resumes a paused BGM. One that <see cref="FadeOutBgm"/> faded out stays paused, since it
+        /// would play on in silence.
+        /// </summary>
         public void UnPauseBgm()
         {
-            if (_bgmMainController != null)
+            if (_bgmMainController != null && !_bgmMainController.IsFadedOut)
             {
                 _bgmMainController.UnPause();
             }
