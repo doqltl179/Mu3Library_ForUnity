@@ -263,6 +263,8 @@ public class UIBootstrap : MonoBehaviour
 
 Use `Arguments` for data that changes each time a presenter is opened.
 
+Windows on the same sorting layer are stacked by sorting order: the one of the prefab's `Canvas`, or the one your code gives an open window with `View.SetSortingOrder`. Windows of the same order, such as prefabs left at the default 0, are stacked as they open, so a popup comes in front of the menu it opens over. `MVPManager` keeps two neighbors in the stack at least 2 apart, because the `OutPanel` that dims what is behind a window and takes the clicks beside it sits one below that window. To keep that distance it raises a window above its own order, and it can move open windows when another one opens, without changing which is in front; orders that are already 2 or more apart stay as they are.
+
 For chained presenters, ownership and visual hosting are configured separately.
 
 ```csharp

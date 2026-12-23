@@ -155,6 +155,15 @@ namespace Mu3Library.UI.MVP
 
             public PresenterPhase Phase = PresenterPhase.None;
 
+            /// <summary>Counts up with every opened window, so a later one has a higher index.</summary>
+            public int OpenIndex;
+
+            /// <summary>The order the project gave the window, in its prefab or from code.</summary>
+            public int OwnSortingOrder;
+
+            /// <summary>The order the manager placed the window at, its own or a higher one.</summary>
+            public int PlacedSortingOrder;
+
             public PresenterEntry Owner;
             public readonly List<PresenterEntry> OwnedChildren = new();
 
@@ -195,6 +204,8 @@ namespace Mu3Library.UI.MVP
         private readonly List<PresenterEntry> _presenterOpenChecker = new();
         private readonly List<PresenterEntry> _presenterCloseChecker = new();
         private readonly List<PresenterEntry> _presenterUnloadChecker = new();
+
+        private int _nextOpenIndex = 0;
 
         private PresenterEntry _focused = null;
 
@@ -604,7 +615,7 @@ namespace Mu3Library.UI.MVP
             RegisterEntry(presenterEntry);
             ownerEntry?.AddOwnedChild(presenterEntry);
 
-            UpdateSortingOrderAsLast(presenterEntry);
+            StackSortingOrders(presenterEntry);
             presenter.OptimizeView();
             presenter.SetActiveView(false);
 
@@ -1063,43 +1074,76 @@ namespace Mu3Library.UI.MVP
             UpdateFocus();
         }
 
-        private void UpdateSortingOrderAsLast(PresenterEntry presenterParam)
+        /// <summary>
+        /// Stacks the windows of the opened window's layer: by the order the project gave each of them, and
+        /// windows of the same order by when they opened. A window never goes below its own order, so orders
+        /// that already leave the gap stay as they are. The whole layer is stacked again instead of only
+        /// raising the opened window, because raising alone would climb with every page that opens before the
+        /// last one is gone, up to and past the windows of a higher order.
+        /// </summary>
+        private void StackSortingOrders(PresenterEntry opened)
         {
-            if (presenterParam == null || presenterParam.Presenter == null || !presenterParam.Presenter.IsViewExist)
+            if (opened == null || opened.Presenter == null || !opened.Presenter.IsViewExist)
             {
                 return;
             }
 
-            System.Type viewType = presenterParam.Presenter.ViewType;
-            bool foundSameView = false;
-            int maxSortingOrder = default;
+            opened.OpenIndex = _nextOpenIndex++;
+            opened.OwnSortingOrder = opened.Presenter.SortingOrder;
+            opened.PlacedSortingOrder = opened.OwnSortingOrder;
+
+            string layerName = opened.Presenter.CanvasLayerName;
+            List<PresenterEntry> stack = new List<PresenterEntry>();
 
             // Every managed presenter counts here, not just the visible ones. A presenter that is only
-            // loading already holds a sorting order in its layer, so leaving it out let two views of the
-            // same type opened in one frame land on the same order. The presenter being placed is skipped
-            // because it is registered before this runs and would otherwise be compared against itself.
+            // loading already holds a sorting order in its layer, so leaving it out would let two views
+            // opened in one frame land on the same order.
             foreach (PresenterEntry param in _presenterEntries.Values)
             {
-                if (param == presenterParam || !param.Presenter.IsViewExist || param.Presenter.ViewType != viewType)
+                if (!param.Presenter.IsViewExist || param.Presenter.CanvasLayerName != layerName)
                 {
                     continue;
                 }
 
-                int sortingOrder = param.Presenter.SortingOrder;
-                if (!foundSameView || sortingOrder > maxSortingOrder)
+                // View.SetSortingOrder is public, so an order the manager did not place is the project's.
+                if (param.Presenter.SortingOrder != param.PlacedSortingOrder)
                 {
-                    foundSameView = true;
-                    maxSortingOrder = sortingOrder;
+                    param.OwnSortingOrder = param.Presenter.SortingOrder;
+                }
+
+                stack.Add(param);
+            }
+
+            stack.Sort((a, b) => a.OwnSortingOrder != b.OwnSortingOrder
+                ? a.OwnSortingOrder.CompareTo(b.OwnSortingOrder)
+                : a.OpenIndex.CompareTo(b.OpenIndex));
+
+            bool isOpenWindowMoved = false;
+
+            for (int i = 0; i < stack.Count; i++)
+            {
+                PresenterEntry param = stack[i];
+                int sortingOrder = param.OwnSortingOrder;
+
+                if (i > 0)
+                {
+                    // OutPanel uses sorting order {view.SortingOrder - 1}, so keep view gap at 2.
+                    sortingOrder = Mathf.Max(sortingOrder, stack[i - 1].PlacedSortingOrder + 2);
+                }
+
+                param.PlacedSortingOrder = sortingOrder;
+
+                if (param.Presenter.SortingOrder != sortingOrder)
+                {
+                    param.Presenter.SetSortingOrder(sortingOrder);
+                    isOpenWindowMoved |= param != opened;
                 }
             }
 
-            if (foundSameView)
+            // The OutPanel follows its window.
+            if (isOpenWindowMoved)
             {
-                // OutPanel uses sorting order {view.SortingOrder - 1}, so keep view gap at 2.
-                if (presenterParam.Presenter.SortingOrder < maxSortingOrder + 2)
-                {
-                    presenterParam.Presenter.SetSortingOrder(maxSortingOrder + 2);
-                }
+                UpdateFocus();
             }
         }
 
