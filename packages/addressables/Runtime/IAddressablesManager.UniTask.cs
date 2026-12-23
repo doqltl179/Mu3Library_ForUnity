@@ -14,7 +14,7 @@ namespace Mu3Library.Addressable
         /// The awaitable form of <see cref="IAddressablesManager.LoadAsset{T}"/>, except that a load that
         /// fails throws the exception Addressables reports, to every caller waiting for it, rather than
         /// handing null. The cause, such as an <see cref="InvalidKeyException"/> for a key that does not
-        /// exist, can be an inner exception. A load whose key is released while it runs returns null.
+        /// exist, can be an inner exception. A load that succeeds after its key was released returns null.
         /// </summary>
         public UniTask<T> LoadAssetAsync<T>(object key) where T : class;
 
