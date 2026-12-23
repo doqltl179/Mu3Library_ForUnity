@@ -99,8 +99,9 @@ namespace Mu3Library.Audio
                 return;
             }
 
-            // Honour BGM pause — don't count down while audio is paused.
-            if (_bgmMainController != null && _bgmMainController.IsPaused)
+            // Honour BGM pause — don't count down while audio is paused. A fade-out that outlasts its
+            // track ends in that pause, and the next track would cut it off.
+            if (_bgmMainController != null && (_bgmMainController.IsPaused || _bgmMainController.IsFadingOut))
             {
                 return;
             }
@@ -224,7 +225,8 @@ namespace Mu3Library.Audio
                 return;
             }
 
-            if (_playlistInterval > 0f)
+            // Without an interval, UpdatePlaylist still holds the next track while a fade-out runs.
+            if (_playlistInterval > 0f || _bgmMainController.IsFadingOut)
             {
                 _isPlaylistWaitingInterval = true;
                 _playlistIntervalElapsed = 0f;

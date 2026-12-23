@@ -146,6 +146,47 @@ namespace Mu3Library.Tests
         private static void EndTrack(AudioController controller)
             => controller.GetComponent<AudioSource>().Stop();
 
+        /// <summary>
+        /// Pauses and resumes all sound, as a pause menu does when it opens and closes.
+        /// </summary>
+        private void OpenAndClosePauseMenu()
+        {
+            _manager.Pause();
+            _manager.UnPause();
+        }
+
+        private AudioController PlayOneShot(bool isEnvironment, AudioClip clip)
+        {
+            if (isEnvironment)
+            {
+                _manager.PlayEnvironment(clip);
+                return Single<EnvironmentController>();
+            }
+
+            _manager.PlaySfx(clip);
+            return Single<SfxController>();
+        }
+
+        private void EndFirst(bool isEnvironment, bool isFadeOut, AudioClip clip)
+        {
+            if (isEnvironment && isFadeOut)
+            {
+                _manager.FadeOutFirstEnvironment(clip, FadeTime);
+            }
+            else if (isEnvironment)
+            {
+                _manager.StopFirstEnvironment(clip);
+            }
+            else if (isFadeOut)
+            {
+                _manager.FadeOutFirstSfx(clip, FadeTime);
+            }
+            else
+            {
+                _manager.StopFirstSfx(clip);
+            }
+        }
+
         [UnityTest]
         public IEnumerator PlaySfx_AfterFadeOutSfxAll_ReusesPooledSourceAtFullVolume()
         {
@@ -197,6 +238,20 @@ namespace Mu3Library.Tests
             Assert.Greater(SourceVolume(controller), 0.0f);
         }
 
+        [UnityTest]
+        public IEnumerator EndFirst_PausedSound_StaysSilentAfterUnPause(
+            [Values] bool isEnvironment, [Values] bool isFadeOut)
+        {
+            AudioController controller = PlayOneShot(isEnvironment, _clipA);
+
+            _manager.Pause();
+            EndFirst(isEnvironment, isFadeOut, _clipA);
+            _manager.UnPause();
+
+            Assert.IsFalse(controller.IsPlaying, "The ended sound does not come back.");
+            yield return RunUntil(() => !controller.gameObject.activeSelf, "the ended sound went back to the pool");
+        }
+
         [Test]
         public void TransitionBgm_WithZeroTime_PlaysNewTrackAtFullVolume()
         {
@@ -225,6 +280,56 @@ namespace Mu3Library.Tests
             Assert.IsTrue(controller.IsPaused);
             Assert.AreEqual(0.0f, controller.FadeVolume);
             Assert.AreEqual(0.0f, SourceVolume(controller));
+        }
+
+        [Test]
+        public void UnPause_AfterFadeOutBgm_LeavesTheTrackPausedUntilItIsPlayed()
+        {
+            _manager.PlayBgm(_clipA);
+            BgmController controller = PlayingBgm(_clipA);
+            _manager.FadeOutBgm(0.0f);
+
+            OpenAndClosePauseMenu();
+            Assert.IsFalse(controller.IsPlaying, "The faded-out track does not play on in silence.");
+
+            _manager.PlayBgm(_clipA);
+            Assert.AreSame(controller, PlayingBgm(_clipA), "The requested track plays.");
+            Assert.AreEqual(1.0f, controller.FadeVolume);
+            Assert.Greater(SourceVolume(controller), 0.0f);
+        }
+
+        [Test]
+        public void FadeInBgm_AfterFadeOutBgmAndUnPause_BringsTheTrackBack()
+        {
+            _manager.PlayBgm(_clipA);
+            BgmController controller = PlayingBgm(_clipA);
+            _manager.FadeOutBgm(0.0f);
+            OpenAndClosePauseMenu();
+
+            _manager.FadeInBgm(0.0f);
+            Assert.IsTrue(controller.IsPlaying);
+            Assert.AreEqual(1.0f, controller.FadeVolume);
+
+            OpenAndClosePauseMenu();
+            Assert.IsTrue(controller.IsPlaying, "The track that is back resumes after a pause again.");
+        }
+
+        [UnityTest]
+        public IEnumerator UnPause_AfterFadeOutBgmInLoopInterval_DoesNotPlayTheNextCycle()
+        {
+            AudioSourceSettings withInterval = AudioSourceSettings.BgmStandard;
+            withInterval.LoopInterval = PlaylistInterval;
+            _manager.PlayBgm(_clipA, withInterval);
+            BgmController controller = PlayingBgm(_clipA);
+
+            EndTrack(controller);
+            yield return RunUntil(() => controller.IsInLoopInterval, "the track waits for its next cycle");
+
+            _manager.FadeOutBgm(FadeTime);
+            OpenAndClosePauseMenu();
+            yield return RunFor(PlaylistInterval * 4);
+
+            Assert.IsFalse(controller.IsPlaying);
         }
 
         [UnityTest]
@@ -259,6 +364,43 @@ namespace Mu3Library.Tests
             EndTrack(controller);
 
             yield return RunUntil(() => PlayingBgm(_clipB) != null, "the playlist played its next track");
+        }
+
+        [UnityTest]
+        public IEnumerator FadeOutBgm_WhilePlaylistWaitsBetweenTracks_HoldsTheNextTrackUntilFadeIn()
+        {
+            _manager.PlayBgmPlaylist(new[] { _clipA, _clipB }, PlaylistInterval);
+            BgmController controller = PlayingBgm(_clipA);
+
+            EndTrack(controller);
+            yield return RunUntil(() => controller.IsCompleted, "the first track ended");
+
+            _manager.FadeOutBgm(FadeTime);
+            OpenAndClosePauseMenu();
+            yield return RunFor(PlaylistInterval * 4);
+            Assert.IsFalse(controller.IsPlaying, "The next track did not start.");
+
+            _manager.FadeInBgm(FadeTime);
+            yield return RunUntil(() => PlayingBgm(_clipB) != null, "the playlist went on");
+            Assert.AreEqual(1.0f, controller.FadeVolume);
+        }
+
+        /// <summary>
+        /// A scene that ends fades the music out whatever the playlist does meanwhile.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator FadeOutBgm_TrackEndsDuringTheFade_HoldsTheNextTrack([Values(0.0f, PlaylistInterval)] float interval)
+        {
+            _manager.PlayBgmPlaylist(new[] { _clipA, _clipB }, interval);
+            BgmController controller = PlayingBgm(_clipA);
+
+            _manager.FadeOutBgm(PlaylistInterval * 4);
+            EndTrack(controller);
+
+            yield return RunUntil(() => controller.IsPaused, "the fade-out ended");
+            yield return RunFor(PlaylistInterval * 2);
+
+            Assert.IsNull(PlayingBgm(_clipB), "The next track did not start.");
         }
 
         [UnityTest]

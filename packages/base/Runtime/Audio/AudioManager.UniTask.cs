@@ -31,22 +31,12 @@ namespace Mu3Library.Audio
         }
 
         /// <summary>
-        /// Fades the BGM out, pauses it, and completes when the fade reached silence.
+        /// Runs <see cref="FadeOutBgm"/> and completes when the fade reached silence.
         /// A fade replaced by a newer one before it finished completes as canceled.
         /// </summary>
         public UniTask FadeOutBgmAsync(float fadeTime = 1.0f)
         {
-            AudioController controller = _bgmMainController;
-            if (controller == null || controller.IsCompleted)
-            {
-                return UniTask.CompletedTask;
-            }
-
-            return AwaitFade(controller, done => controller.FadeOut(fadeTime, () =>
-            {
-                controller.Pause();
-                done();
-            }));
+            return AwaitStartedFade(done => FadeOutBgmInternal(fadeTime, done));
         }
 
         /// <summary>
