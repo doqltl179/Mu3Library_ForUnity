@@ -12,8 +12,9 @@ namespace Mu3Library.Addressable
     {
         /// <summary>
         /// The awaitable form of <see cref="IAddressablesManager.LoadAsset{T}"/>, except that a load that
-        /// fails throws the exception Addressables reports, such as <see cref="InvalidKeyException"/> for a
-        /// key that does not exist, rather than handing null. Every caller waiting for the load gets it.
+        /// fails throws the exception Addressables reports, to every caller waiting for it, rather than
+        /// handing null. The cause, such as an <see cref="InvalidKeyException"/> for a key that does not
+        /// exist, can be an inner exception. A load whose key is released while it runs returns null.
         /// </summary>
         public UniTask<T> LoadAssetAsync<T>(object key) where T : class;
 
@@ -46,7 +47,8 @@ namespace Mu3Library.Addressable
 
         /// <summary>
         /// Downloads what the key needs and completes once it is there. A download that fails throws the
-        /// exception Addressables reports, whether or not <paramref name="autoReleaseHandle"/> is set.
+        /// exception Addressables reports, whose cause can be an inner exception, whether or not
+        /// <paramref name="autoReleaseHandle"/> is set.
         /// </summary>
         public UniTask DownloadDependenciesAsync(object key, Action<float> progress = null, bool autoReleaseHandle = true);
 

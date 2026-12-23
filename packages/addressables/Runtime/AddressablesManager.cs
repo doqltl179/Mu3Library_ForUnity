@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.AddressableAssets.ResourceLocators;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.ResourceManagement.Exceptions;
 using UnityEngine.ResourceManagement.ResourceLocations;
 
 namespace Mu3Library.Addressable
@@ -943,7 +944,8 @@ namespace Mu3Library.Addressable
                     {
                         if (locationsOperation.Status != AsyncOperationStatus.Succeeded || locationsOperation.Result == null)
                         {
-                            return CreateFailedLoadAssetsWithKeysOperation<T>("Failed to resolve Addressables resource locations.");
+                            return CreateFailedLoadAssetsWithKeysOperation<T>(
+                                "Failed to resolve Addressables resource locations.", locationsOperation.OperationException);
                         }
 
                         IList<IResourceLocation> locations = locationsOperation.Result;
@@ -977,7 +979,8 @@ namespace Mu3Library.Addressable
                                 {
                                     if (groupOperation.Status != AsyncOperationStatus.Succeeded)
                                     {
-                                        return CreateFailedLoadAssetsWithKeysOperation<T>("Failed to load one or more Addressables assets.");
+                                        return CreateFailedLoadAssetsWithKeysOperation<T>(
+                                            "Failed to load one or more Addressables assets.", groupOperation.OperationException);
                                     }
 
                                     Dictionary<string, T> assets = new(operationsByKey.Count);
@@ -1027,9 +1030,10 @@ namespace Mu3Library.Addressable
             return assets;
         }
 
-        private AsyncOperationHandle<Dictionary<string, T>> CreateFailedLoadAssetsWithKeysOperation<T>(string errorMessage)
+        private AsyncOperationHandle<Dictionary<string, T>> CreateFailedLoadAssetsWithKeysOperation<T>(string errorMessage, Exception cause = null)
         {
-            return Addressables.ResourceManager.CreateCompletedOperation<Dictionary<string, T>>(null, errorMessage);
+            return Addressables.ResourceManager.CreateCompletedOperationWithException<Dictionary<string, T>>(
+                null, new OperationException(errorMessage, cause));
         }
 
         private static bool TryValidatePrimaryKeys(IList<IResourceLocation> locations, out string errorMessage)

@@ -35,7 +35,7 @@ Dictionary<string, Texture2D> textures =
 
 `LoadAssets` hands each asset to its per-asset callback and then the list to its callback, and `LoadAssetsAsync` hands each asset to its per-asset callback before it returns the list. Both do so whether the call starts the load, joins a load of the same key and type still in progress, or is served from the cache. A call that joins a load in progress receives its per-asset calls all at once when the load completes, not as each asset loads.
 
-An awaited load that fails throws the exception Addressables reports, such as `InvalidKeyException` for a key that does not exist, to every caller waiting for it, and so does an awaited `DownloadDependenciesAsync`, whatever its `autoReleaseHandle` is. The callback forms do not throw: a failed load hands its callback null, and a failed download logs an error before it calls back. A key that matches no asset is no failure for `LoadAssetsWithKeys` and `LoadAssetsWithKeysAsync`, which hand an empty dictionary.
+An awaited load that fails throws the exception Addressables reports to every caller waiting for it, and so does an awaited `DownloadDependenciesAsync`, whatever its `autoReleaseHandle` is. Addressables wraps the cause when the load ran inside another operation, so look for it with `GetBaseException()`: a key that does not exist is an `InvalidKeyException` there. A load whose key is released while it runs, as when a screen closes, returns null instead of throwing. The callback forms do not throw: a failed load hands its callback null, and a failed download logs an error before it calls back. A key that matches no asset is no failure for `LoadAssetsWithKeys` and `LoadAssetsWithKeysAsync`, which hand an empty dictionary.
 
 ```csharp
 try
@@ -45,7 +45,7 @@ try
 catch (Exception exception)
 {
     // The assets are not there: tell the player and offer a retry.
-    Debug.LogWarning(exception.Message);
+    Debug.LogWarning(exception);
 }
 ```
 

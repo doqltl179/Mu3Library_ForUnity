@@ -855,10 +855,15 @@ namespace Mu3Library.Tests
                 ? _manager.DownloadDependenciesAsync(new[] { key }, Addressables.MergeMode.Union, null, autoReleaseHandle)
                 : _manager.DownloadDependenciesAsync(key, null, autoReleaseHandle);
 
-        private IEnumerator AwaitFailure<TException>(UniTask task, string description) where TException : Exception
+        // Addressables wraps what fails inside another operation, so the cause is the innermost exception.
+        private static bool IsFailedLoad(Exception exception) => exception.GetBaseException().Message == FailedLoadMessage;
+
+        private static bool IsMissingKey(Exception exception) => exception.GetBaseException() is InvalidKeyException;
+
+        private IEnumerator AwaitFailure(UniTask task, Predicate<Exception> isCause, string description)
         {
             yield return RunUntil(() => task.Status != UniTaskStatus.Pending, $"{description} completed");
-            Assert.That(() => task.GetAwaiter().GetResult(), Throws.InstanceOf<TException>(), $"{description} throws.");
+            Assert.That(() => task.GetAwaiter().GetResult(), Throws.Exception.Matches(isCause), $"{description} throws the cause.");
         }
 
         /// <summary>
@@ -879,8 +884,8 @@ namespace Mu3Library.Tests
             yield return RunFrames(SettleFrames);
             label.FinishHeldLoads(isSuccess: false);
 
-            yield return AwaitFailure<OperationException>(first, "The load that started");
-            yield return AwaitFailure<OperationException>(second, "The load that joined");
+            yield return AwaitFailure(first, IsFailedLoad, "The load that started");
+            yield return AwaitFailure(second, IsFailedLoad, "The load that joined");
             Assert.That(_manager.TrackedHandleCount, Is.EqualTo(0), "The failed load left no handle behind.");
 
             UniTask retry = StartLoad(load, InMemoryLabelKey);
@@ -897,7 +902,28 @@ namespace Mu3Library.Tests
             yield return InitializeManager();
 
             LogAssert.ignoreFailingMessages = true;
-            yield return AwaitFailure<InvalidKeyException>(StartLoad(load, MissingKey), "The load");
+            yield return AwaitFailure(StartLoad(load, MissingKey), IsMissingKey, "The load");
+            yield return RunFrames(SettleFrames);
+            AssertNoHandleErrors();
+        }
+
+        /// <summary>
+        /// A screen that closes while it loads releases its key, which is no failure of the load.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator LoadAssetAsync_KeyReleasedWhileLoading_ReturnsNull()
+        {
+            yield return InitializeManager();
+            InMemoryLabel label = CreateInMemoryLabel();
+            label.IsHoldingLoads = true;
+
+            string asset = FirstInMemoryAsset;
+            UniTask<string> load = _manager.LoadAssetAsync<string>(InMemoryLabelKey);
+            _manager.ReleaseCachedAsset(InMemoryLabelKey);
+            label.FinishHeldLoads();
+
+            yield return Await(load, result => asset = result, "the released load completed");
+            Assert.That(asset, Is.Null);
             yield return RunFrames(SettleFrames);
             AssertNoHandleErrors();
         }
@@ -935,7 +961,7 @@ namespace Mu3Library.Tests
             Assert.That(download.Status, Is.EqualTo(UniTaskStatus.Pending), "The download is in progress.");
             label.FinishHeldLoads(isSuccess: false);
 
-            yield return AwaitFailure<OperationException>(download, "The download");
+            yield return AwaitFailure(download, IsFailedLoad, "The download");
             yield return RunFrames(SettleFrames);
             AssertNoHandleErrors();
         }
@@ -947,7 +973,7 @@ namespace Mu3Library.Tests
             yield return InitializeManager();
 
             LogAssert.ignoreFailingMessages = true;
-            yield return AwaitFailure<InvalidKeyException>(StartDownload(MissingKey, isKeyList, autoReleaseHandle), "The download");
+            yield return AwaitFailure(StartDownload(MissingKey, isKeyList, autoReleaseHandle), IsMissingKey, "The download");
             yield return RunFrames(SettleFrames);
             AssertNoHandleErrors();
         }
