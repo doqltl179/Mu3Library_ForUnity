@@ -263,6 +263,8 @@ public class UIBootstrap : MonoBehaviour
 
 Use `Arguments` for data that changes each time a presenter is opened.
 
+Windows on the same sorting layer are drawn by sorting order: the one of the prefab's `Canvas`, or the one your code gives a window with `View.SetSortingOrder`, such as in `LoadFunc()`. Give a popup an order at least 2 above the window it opens over: the `OutPanel` that dims what is behind a window and takes the clicks beside it sits one below that window. When a shown window uses an `OutPanel` and the orders leave no room for it, such as over a menu when both prefabs are left at the default 0, `MVPManager` raises the window, and with it the windows that belong in front of it. They come back down once the window they were raised over is gone. Content that a view sorts on its own, such as a nested `Canvas` with `overrideSorting` or a particle system, does not move with a raised window. A window opens in front of the others of its own type, unless your code gives it an order. Windows of different types that share an order and open without an `OutPanel` are not kept apart, and which of them is in front is not defined.
+
 For chained presenters, ownership and visual hosting are configured separately.
 
 ```csharp
