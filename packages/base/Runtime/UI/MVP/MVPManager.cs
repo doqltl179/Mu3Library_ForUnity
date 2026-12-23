@@ -158,7 +158,10 @@ namespace Mu3Library.UI.MVP
             /// <summary>Counts up with every opened window, so a later one has a higher index.</summary>
             public int OpenIndex;
 
-            /// <summary>The order the project gave the window, in its prefab or from code.</summary>
+            /// <summary>
+            /// The order the project gave the window, in its prefab or from code. A window that opened over one
+            /// of its own type is 2 above that one.
+            /// </summary>
             public int OwnSortingOrder;
 
             /// <summary>The order the manager placed the window at, its own or a higher one.</summary>
@@ -204,6 +207,9 @@ namespace Mu3Library.UI.MVP
         private readonly List<PresenterEntry> _presenterOpenChecker = new();
         private readonly List<PresenterEntry> _presenterCloseChecker = new();
         private readonly List<PresenterEntry> _presenterUnloadChecker = new();
+
+        // OutPanel uses sorting order {view.SortingOrder - 1}, so its view stands 2 above the next one down.
+        private const int OutPanelGap = 2;
 
         private int _nextOpenIndex = 0;
 
@@ -1075,11 +1081,12 @@ namespace Mu3Library.UI.MVP
         }
 
         /// <summary>
-        /// Stacks the windows of the opened window's layer: by the order the project gave each of them, and
-        /// windows of the same order by when they opened. A window never goes below its own order, so orders
-        /// that already leave the gap stay as they are. The whole layer is stacked again instead of only
-        /// raising the opened window, because raising alone would climb with every page that opens before the
-        /// last one is gone, up to and past the windows of a higher order.
+        /// Gives the opened window its place among the windows of its layer, with room for an
+        /// <see cref="OutPanel"/> right behind each window that uses one. The windows are stacked by the order
+        /// the project gave them, and windows of the same order by when they opened. A window is raised only
+        /// for that room, or to stay in front of a raised one: content that a view sorts on its own, such as
+        /// particles, does not follow it. The whole layer is stacked again on every open, so a window raised
+        /// over one that is gone comes back down instead of climbing past the windows of a higher order.
         /// </summary>
         private void StackSortingOrders(PresenterEntry opened)
         {
@@ -1090,17 +1097,16 @@ namespace Mu3Library.UI.MVP
 
             opened.OpenIndex = _nextOpenIndex++;
             opened.OwnSortingOrder = opened.Presenter.SortingOrder;
-            opened.PlacedSortingOrder = opened.OwnSortingOrder;
 
             string layerName = opened.Presenter.CanvasLayerName;
-            List<PresenterEntry> stack = new List<PresenterEntry>();
+            List<PresenterEntry> stack = new List<PresenterEntry>() { opened };
 
             // Every managed presenter counts here, not just the visible ones. A presenter that is only
             // loading already holds a sorting order in its layer, so leaving it out would let two views
             // opened in one frame land on the same order.
             foreach (PresenterEntry param in _presenterEntries.Values)
             {
-                if (!param.Presenter.IsViewExist || param.Presenter.CanvasLayerName != layerName)
+                if (param == opened || !param.Presenter.IsViewExist || param.Presenter.CanvasLayerName != layerName)
                 {
                     continue;
                 }
@@ -1111,6 +1117,12 @@ namespace Mu3Library.UI.MVP
                     param.OwnSortingOrder = param.Presenter.SortingOrder;
                 }
 
+                // Windows of the same type always stand apart, the last opened one in front.
+                if (param.Presenter.ViewType == opened.Presenter.ViewType)
+                {
+                    opened.OwnSortingOrder = Mathf.Max(opened.OwnSortingOrder, param.OwnSortingOrder + OutPanelGap);
+                }
+
                 stack.Add(param);
             }
 
@@ -1118,32 +1130,35 @@ namespace Mu3Library.UI.MVP
                 ? a.OwnSortingOrder.CompareTo(b.OwnSortingOrder)
                 : a.OpenIndex.CompareTo(b.OpenIndex));
 
-            bool isOpenWindowMoved = false;
+            PresenterEntry below = null;
+            bool isFocusedMoved = false;
 
-            for (int i = 0; i < stack.Count; i++)
+            foreach (PresenterEntry param in stack)
             {
-                PresenterEntry param = stack[i];
                 int sortingOrder = param.OwnSortingOrder;
 
-                if (i > 0)
+                if (below != null)
                 {
-                    // OutPanel uses sorting order {view.SortingOrder - 1}, so keep view gap at 2.
-                    sortingOrder = Mathf.Max(sortingOrder, stack[i - 1].PlacedSortingOrder + 2);
+                    int gap = param.OutPanelSettings.UseOutPanel ? OutPanelGap
+                        : param.OwnSortingOrder > below.OwnSortingOrder ? 1
+                        : 0;
+                    sortingOrder = Mathf.Max(sortingOrder, below.PlacedSortingOrder + gap);
                 }
 
-                param.PlacedSortingOrder = sortingOrder;
+                // A canvas keeps its order in 16 bits, and a higher one comes back negative.
+                param.PlacedSortingOrder = Mathf.Min(sortingOrder, short.MaxValue);
+                below = param;
 
-                if (param.Presenter.SortingOrder != sortingOrder)
+                if (param.Presenter.SortingOrder != param.PlacedSortingOrder)
                 {
-                    param.Presenter.SetSortingOrder(sortingOrder);
-                    isOpenWindowMoved |= param != opened;
+                    param.Presenter.SetSortingOrder(param.PlacedSortingOrder);
+                    isFocusedMoved |= param == _focused;
                 }
             }
 
-            // The OutPanel follows its window.
-            if (isOpenWindowMoved)
+            if (isFocusedMoved)
             {
-                UpdateFocus();
+                UpdateOutPanel(_focused);
             }
         }
 

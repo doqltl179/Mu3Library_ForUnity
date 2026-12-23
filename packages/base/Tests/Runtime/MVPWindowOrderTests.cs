@@ -172,6 +172,22 @@ namespace Mu3Library.Tests
         }
 
         [UnityTest]
+        public IEnumerator Open_WindowsWithoutOutPanel_KeepTheirOrders()
+        {
+            RegisterView<MenuView>(0);
+            RegisterView<NoticeView>(0);
+
+            IPresenter page = _manager.Open<MenuPresenter>();
+            yield return RunUntilOpened(page);
+
+            IPresenter nextPage = _manager.Open<NoticePresenter>();
+            yield return RunUntilOpened(nextPage);
+
+            Assert.AreEqual(0, page.SortingOrder);
+            Assert.AreEqual(0, nextPage.SortingOrder);
+        }
+
+        [UnityTest]
         public IEnumerator Open_PopupUnderWindowOfHigherOrder_StaysUnderIt()
         {
             RegisterView<MenuView>(0);
@@ -182,34 +198,39 @@ namespace Mu3Library.Tests
             IPresenter notice = _manager.Open<NoticePresenter>();
             yield return RunUntilOpened(notice);
 
-            IPresenter popup = _manager.Open<PopupPresenter>();
+            IPresenter popup = _manager.Open<PopupPresenter>(OutPanelSettings.Standard);
             yield return RunUntilOpened(popup);
 
-            Assert.Greater(popup.SortingOrder, menu.SortingOrder);
+            Assert.Greater(popup.SortingOrder - 1, menu.SortingOrder, "The OutPanel fits between the two.");
             Assert.Greater(notice.SortingOrder, popup.SortingOrder);
         }
 
         [UnityTest]
-        public IEnumerator Open_PagesReplacingEachOther_DoNotClimb()
+        public IEnumerator Open_PopupsReplacingEachOther_DoNotClimb()
         {
             RegisterView<MenuView>(0);
             RegisterView<PopupView>(0);
+            RegisterView<NoticeView>(0);
 
-            IPresenter page = _manager.Open<MenuPresenter>();
-            yield return RunUntilOpened(page);
+            IPresenter menu = _manager.Open<MenuPresenter>();
+            IPresenter popup = _manager.Open<PopupPresenter>(OutPanelSettings.Standard);
+            yield return RunUntilOpened(popup);
 
             for (int i = 0; i < 6; i++)
             {
-                IPresenter previous = page;
-                page = i % 2 == 0 ? _manager.Open<PopupPresenter>() : _manager.Open<MenuPresenter>();
-                Assert.Greater(page.SortingOrder, previous.SortingOrder, "The next page opens in front.");
-                yield return RunUntilOpened(page);
+                IPresenter previous = popup;
+                popup = i % 2 == 0
+                    ? _manager.Open<NoticePresenter>(OutPanelSettings.Standard)
+                    : _manager.Open<PopupPresenter>(OutPanelSettings.Standard);
+                Assert.Greater(popup.SortingOrder, previous.SortingOrder, "The next popup opens in front.");
+                yield return RunUntilOpened(popup);
 
                 _manager.Close(previous);
-                yield return RunUntil(() => previous.ViewState == ViewState.Unloaded, "the previous page unloaded");
+                yield return RunUntil(() => previous.ViewState == ViewState.Unloaded, "the previous popup unloaded");
             }
 
-            Assert.LessOrEqual(page.SortingOrder, 2, "Only the windows still open push a page up.");
+            Assert.AreEqual(0, menu.SortingOrder);
+            Assert.LessOrEqual(popup.SortingOrder, 4, "Only the windows that were still open push a popup up.");
         }
     }
 }
