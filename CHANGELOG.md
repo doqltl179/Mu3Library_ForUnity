@@ -17,6 +17,7 @@ This changelog tracks package release changes only. Repository development workf
 
 ### Fixed
 - DI: a core destroyed while it prepares on the UniTask path leaves `CoreRoot` and disposes its scope (#619). When its `PrepareCoreAsync` waited in a way that ends inside the `Cancel` call, such as with `cancelImmediately: true` or `AttachExternalCancellation(token)`, `CoreBase.OnDestroy` threw a `NullReferenceException` before that: the core's services were not disposed, and loading its scene again logged "Core is already exist" and left the new core uninitialized.
+- Addressables: an awaited load or download that fails throws the exception Addressables reports, such as `InvalidKeyException` for a key that does not exist (#612, #629). Until now `LoadAssetAsync`, `LoadAssetsAsync`, and `LoadAssetsWithKeysAsync` returned null, `LoadAssetHandleAsync` returned a handle that is not valid although its documentation said it throws, and `DownloadDependenciesAsync` ended as if the download had succeeded. Every caller waiting for the same load gets the exception, and a download throws whether or not `autoReleaseHandle` is set. Code that checks an awaited result for null has to catch the exception instead. The callback forms are unchanged, and `LoadAssetsWithKeysAsync` still returns an empty dictionary for a key that matches no asset.
 
 ## [steam/0.4.0] - 2026-11-25
 
