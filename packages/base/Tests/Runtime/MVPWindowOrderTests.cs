@@ -25,19 +25,33 @@ namespace Mu3Library.Tests
 
         private sealed class NoticeView : View { }
 
-        private sealed class EmptyModel : Model<Arguments> { }
+        private sealed class OrderArgs : Arguments
+        {
+            public int SortingOrder;
+        }
 
-        private sealed class MenuPresenter : Presenter<MenuView, EmptyModel, Arguments>
+        private sealed class OrderModel : Model<OrderArgs> { }
+
+        // A project can give a window its order from code as well as in its prefab.
+        private abstract class OrderPresenter<TView> : Presenter<TView, OrderModel, OrderArgs> where TView : View
+        {
+            protected override void LoadFunc()
+            {
+                if (_args != null)
+                {
+                    _view.SetSortingOrder(_args.SortingOrder);
+                }
+            }
+        }
+
+        private sealed class MenuPresenter : OrderPresenter<MenuView>
         {
             public MenuView View => _view;
         }
 
-        private sealed class PopupPresenter : Presenter<PopupView, EmptyModel, Arguments> { }
+        private sealed class PopupPresenter : OrderPresenter<PopupView> { }
 
-        private sealed class NoticePresenter : Presenter<NoticeView, EmptyModel, Arguments>
-        {
-            public NoticeView View => _view;
-        }
+        private sealed class NoticePresenter : OrderPresenter<NoticeView> { }
 
         private MVPManager _manager;
         private GameObject _resources;
@@ -150,25 +164,24 @@ namespace Mu3Library.Tests
         }
 
         [UnityTest]
-        public IEnumerator Open_WindowsWithOrdersApart_KeepTheirOrders()
+        public IEnumerator Open_WindowsWithOrdersApart_KeepTheirOrders([Values(false, true)] bool isOrderFromCode)
         {
             RegisterView<MenuView>(0);
-            RegisterView<PopupView>(10);
-            RegisterView<NoticeView>(0);
+            RegisterView<NoticeView>(isOrderFromCode ? 0 : 2);
+            RegisterView<PopupView>(isOrderFromCode ? 0 : 4);
 
             IPresenter menu = _manager.Open<MenuPresenter>();
-            NoticePresenter notice = (NoticePresenter)_manager.Open<NoticePresenter>();
+            IPresenter notice = _manager.Open<NoticePresenter>(isOrderFromCode ? new OrderArgs { SortingOrder = 2 } : null);
             yield return RunUntilOpened(notice);
 
-            // A project can place a window from code as well as in its prefab.
-            notice.View.SetSortingOrder(50);
-
-            IPresenter popup = _manager.Open<PopupPresenter>(OutPanelSettings.Standard);
+            IPresenter popup = _manager.Open<PopupPresenter>(
+                isOrderFromCode ? new OrderArgs { SortingOrder = 4 } : null,
+                OutPanelSettings.Standard);
             yield return RunUntilOpened(popup);
 
             Assert.AreEqual(0, menu.SortingOrder);
-            Assert.AreEqual(10, popup.SortingOrder);
-            Assert.AreEqual(50, notice.SortingOrder);
+            Assert.AreEqual(2, notice.SortingOrder);
+            Assert.AreEqual(4, popup.SortingOrder);
         }
 
         [UnityTest]
@@ -206,31 +219,25 @@ namespace Mu3Library.Tests
         }
 
         [UnityTest]
-        public IEnumerator Open_PopupsReplacingEachOther_DoNotClimb()
+        public IEnumerator Close_WindowUnderRaisedPopup_LetsItComeBackDown()
         {
             RegisterView<MenuView>(0);
             RegisterView<PopupView>(0);
             RegisterView<NoticeView>(0);
 
-            IPresenter menu = _manager.Open<MenuPresenter>();
+            _manager.Open<MenuPresenter>();
             IPresenter popup = _manager.Open<PopupPresenter>(OutPanelSettings.Standard);
             yield return RunUntilOpened(popup);
 
-            for (int i = 0; i < 6; i++)
-            {
-                IPresenter previous = popup;
-                popup = i % 2 == 0
-                    ? _manager.Open<NoticePresenter>(OutPanelSettings.Standard)
-                    : _manager.Open<PopupPresenter>(OutPanelSettings.Standard);
-                Assert.Greater(popup.SortingOrder, previous.SortingOrder, "The next popup opens in front.");
-                yield return RunUntilOpened(popup);
+            IPresenter nextPopup = _manager.Open<NoticePresenter>(OutPanelSettings.Standard);
+            yield return RunUntilOpened(nextPopup);
+            Assert.AreEqual(4, nextPopup.SortingOrder, "The menu, the first popup, and the next one stand 2 apart.");
 
-                _manager.Close(previous);
-                yield return RunUntil(() => previous.ViewState == ViewState.Unloaded, "the previous popup unloaded");
-            }
+            _manager.Close(popup);
+            yield return RunUntil(() => popup.ViewState == ViewState.Unloaded, "the first popup unloaded");
+            yield return RunUntil(() => nextPopup.SortingOrder == 2, "the next popup came back down");
 
-            Assert.AreEqual(0, menu.SortingOrder);
-            Assert.LessOrEqual(popup.SortingOrder, 4, "Only the windows that were still open push a popup up.");
+            Assert.AreEqual(1, Object.FindAnyObjectByType<OutPanel>().SortingOrder, "The OutPanel follows its popup.");
         }
     }
 }
