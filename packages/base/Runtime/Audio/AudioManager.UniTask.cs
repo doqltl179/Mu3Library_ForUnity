@@ -8,26 +8,12 @@ namespace Mu3Library.Audio
     public partial class AudioManager
     {
         /// <summary>
-        /// Fades the BGM in and completes when the fade reached full volume.
+        /// Runs <see cref="FadeInBgm"/> and completes when the fade reached full volume.
         /// A fade replaced by a newer one before it finished completes as canceled.
         /// </summary>
         public UniTask FadeInBgmAsync(float fadeTime = 1.0f)
         {
-            AudioController controller = _bgmMainController;
-            if (controller == null)
-            {
-                return UniTask.CompletedTask;
-            }
-            else if (controller.IsPaused)
-            {
-                controller.UnPause();
-            }
-            else if (!controller.IsPlaying && !controller.IsInLoopInterval)
-            {
-                controller.Play();
-            }
-
-            return AwaitFade(controller, done => controller.FadeIn(fadeTime, done));
+            return AwaitStartedFade(done => FadeInBgmInternal(fadeTime, done));
         }
 
         /// <summary>

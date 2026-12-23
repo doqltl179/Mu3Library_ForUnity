@@ -404,6 +404,23 @@ namespace Mu3Library.Tests
         }
 
         [UnityTest]
+        public IEnumerator FadeInBgm_TrackEndedDuringTheFadeOut_GoesOnToTheNextTrack()
+        {
+            _manager.PlayBgmPlaylist(new[] { _clipA, _clipB }, PlaylistInterval);
+            BgmController controller = PlayingBgm(_clipA);
+
+            _manager.FadeOutBgm(LongFadeTime);
+            EndTrack(controller);
+            yield return RunUntil(() => controller.IsCompleted, "the first track ended");
+
+            _manager.FadeInBgm(LongFadeTime);
+            Assert.IsFalse(controller.IsPlaying, "The ended track does not play again.");
+
+            yield return RunUntil(() => PlayingBgm(_clipB) != null, "the playlist went on");
+            Assert.AreEqual(1.0f, controller.FadeVolume);
+        }
+
+        [UnityTest]
         public IEnumerator PlayBgm_WhilePlaylistWaitsBetweenTracks_KeepsTheRequestedTrack()
         {
             _manager.PlayBgmPlaylist(new[] { _clipA, _clipB }, PlaylistInterval);
