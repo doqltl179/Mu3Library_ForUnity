@@ -1234,47 +1234,39 @@ namespace Mu3Library.Tests
             // The rounds move the new one in at times 10 microseconds apart from the start of the
             // read, and then a millisecond apart, so some move it between the read listing a file
             // and looking at it.
+            // The system can hold the moving thread up past the read's wait, whatever the round's
+            // time, and the read then gives up as it should (#649). Such a round showed nothing and
+            // is played again; a miss of a file that was in place within the wait fails at once.
+            // Each round writes its new file anew, as an owner does: under load the rounds can take
+            // longer together than a lobby file stays fresh.
             const int FineRounds = 200;
             const int CoarseRounds = 25;
+            const int Attempts = 5;
+            double wait = MachineDirectory.ReplaceWaitSeconds * 1000.0;
             MachineDirectory directory = new MachineDirectory(_folder, 7);
             directory.Publish(new PlayerId(9), 7, new List<MachineLobby> { ListedLobby(1, "map", "forest") });
             directory.Abandon();
             string file = Directory.GetFiles(_folder, "*.lobbies").Single();
             string temporary = Path.ChangeExtension(file, ".tmp");
+            byte[] bytes = File.ReadAllBytes(file);
 
             for (int round = 0; round < FineRounds + CoarseRounds; round++)
             {
-                File.Move(file, temporary);
-                File.SetLastWriteTimeUtc(temporary, DateTime.UtcNow);
-                double delayMilliseconds = round < FineRounds ? round * 0.01 : round - FineRounds;
-                long delayTicks = (long)(delayMilliseconds * Stopwatch.Frequency / 1000.0);
-                long readStart = 0;
-                Thread owner = new Thread(() =>
+                double delay = round < FineRounds ? round * 0.01 : round - FineRounds;
+                List<string> late = new List<string>();
+                while (true)
                 {
-                    long start;
-                    while ((start = Interlocked.Read(ref readStart)) == 0)
+                    (LobbyId[] listed, double movedIn) = ReadMeetingAReplacement(file, temporary, bytes, delay);
+                    if (listed.Length > 0)
                     {
-                        Thread.SpinWait(10);
+                        Assert.That(listed, Is.EqualTo(new[] { new LobbyId(1) }));
+                        break;
                     }
 
-                    while (Stopwatch.GetTimestamp() - start < delayTicks)
-                    {
-                        Thread.SpinWait(10);
-                    }
-
-                    File.Move(temporary, file);
-                });
-                owner.Start();
-                try
-                {
-                    Interlocked.Exchange(ref readStart, Stopwatch.GetTimestamp());
-                    Assert.That(MachineDirectory.Read(_folder).Select(entry => entry.Lobby), Is.EqualTo(new[] { new LobbyId(1) }),
-                        $"Round {round} missed the lobby moved in {delayMilliseconds:0.00} ms after the read started.");
-                }
-                finally
-                {
-                    Interlocked.CompareExchange(ref readStart, Stopwatch.GetTimestamp(), 0);
-                    owner.Join();
+                    Assert.That(movedIn, Is.GreaterThanOrEqualTo(wait),
+                        $"Round {round} missed the lobby, whose new file was in place {Milliseconds(movedIn)} after the read started, within its wait; the move was due {delay.ToString("0.00", CultureInfo.InvariantCulture)} ms after the start.");
+                    late.Add(Milliseconds(movedIn));
+                    Assert.That(late, Has.Count.LessThan(Attempts), $"Round {round} showed nothing: each time, the system held the move up past the read's wait, to {string.Join(", ", late)} after the read started.");
                 }
             }
 
@@ -1293,6 +1285,62 @@ namespace Mu3Library.Tests
             Assert.That(MachineDirectory.Read(_folder), Is.Empty);
             Assert.That(read.Elapsed.TotalSeconds, Is.LessThan(MachineDirectory.ReplaceWaitSeconds * 0.8), "The read waited for a file that a process that ended long ago left.");
             Assert.That(File.Exists(temporary), Is.False, "The read left a stale temporary file of a process that ended.");
+        }
+
+        /// <summary>
+        /// Reads the folder from the middle of a replacement of <paramref name="file"/>, whose new
+        /// file, <paramref name="bytes"/> written now, another thread moves in from
+        /// <paramref name="temporary"/> <paramref name="delayMilliseconds"/> after the read starts:
+        /// the lobbies the read listed, and the milliseconds from its start until the new file was
+        /// in place.
+        /// </summary>
+        private (LobbyId[] Listed, double MovedIn) ReadMeetingAReplacement(string file, string temporary, byte[] bytes, double delayMilliseconds)
+        {
+            // The write time follows the magic number and the format version.
+            File.Delete(file);
+            BitConverter.GetBytes(DateTime.UtcNow.Ticks).CopyTo(bytes, 8);
+            File.WriteAllBytes(temporary, bytes);
+            long delayTicks = (long)(delayMilliseconds * Stopwatch.Frequency / 1000.0);
+            long readStart = 0;
+            long movedAt = 0;
+            Exception moveFailure = null;
+            Thread owner = new Thread(() =>
+            {
+                long start;
+                while ((start = Interlocked.Read(ref readStart)) == 0)
+                {
+                    Thread.SpinWait(10);
+                }
+
+                while (Stopwatch.GetTimestamp() - start < delayTicks)
+                {
+                    Thread.SpinWait(10);
+                }
+
+                try
+                {
+                    File.Move(temporary, file);
+                    Interlocked.Exchange(ref movedAt, Stopwatch.GetTimestamp());
+                }
+                catch (Exception e)
+                {
+                    moveFailure = e;
+                }
+            });
+            owner.Start();
+            Interlocked.Exchange(ref readStart, Stopwatch.GetTimestamp());
+            List<MachineDirectoryEntry> entries;
+            try
+            {
+                entries = MachineDirectory.Read(_folder);
+            }
+            finally
+            {
+                owner.Join();
+            }
+
+            Assert.That(moveFailure, Is.Null, moveFailure?.ToString());
+            return (entries.Select(entry => entry.Lobby).ToArray(), (movedAt - readStart) * 1000.0 / Stopwatch.Frequency);
         }
 
         [Test]
