@@ -222,8 +222,8 @@ namespace Mu3Library.Scene
         {
             handle.Completed += completed =>
             {
-                // Addressables gives the scene to Unity only once the scene's bundles are loaded, so
-                // the load takes its turn when it completes, not when the command starts it.
+                // Addressables gives the scene to Unity only once the scene's bundles are loaded, which
+                // it does not report, so the turn is known only here: loads complete in their turn.
                 operation.QueueOrder = _nextQueueOrder++;
                 operation.HasCompletionResult = true;
                 operation.CompletedSuccessfully = completed.Status == AsyncOperationStatus.Succeeded;

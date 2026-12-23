@@ -29,7 +29,7 @@ namespace Mu3Library.Scene
             public UnityEngine.SceneManagement.Scene UnityScene;
             public bool HasUnitySceneEvent;
             public AsyncOperation Operation;
-            // The load's turn among the scene operations Unity runs, NotQueued until Unity has it.
+            // The load's turn among the scene operations Unity runs, NotQueued until it is known.
             public int QueueOrder = NotQueued;
         }
 
@@ -1210,7 +1210,7 @@ namespace Mu3Library.Scene
 
                 if (autoActivate)
                 {
-                    SceneCommandGate gate = GuardHeldUpCommand(sceneName, commandType, existingOperation.QueueOrder, isAwaited);
+                    SceneCommandGate gate = GuardHeldUpCommand(sceneName, commandType, existingOperation, isAwaited);
                     if (gate.IsSettled)
                     {
                         return gate;
@@ -1230,7 +1230,7 @@ namespace Mu3Library.Scene
 
             // Unity prepares a scene behind a preloaded one and holds up only its activation.
             return autoActivate
-                ? GuardHeldUpCommand(sceneName, commandType, NotQueued, isAwaited)
+                ? GuardHeldUpCommand(sceneName, commandType, operation: null, isAwaited)
                 : SceneCommandGate.Proceed;
         }
 
@@ -1264,7 +1264,7 @@ namespace Mu3Library.Scene
                     RejectSceneCommand(sceneName, SceneCommandType.UnloadAdditive, SceneCommandRejectReason.Busy));
             }
 
-            return GuardHeldUpCommand(sceneName, SceneCommandType.UnloadAdditive, NotQueued, isAwaited);
+            return GuardHeldUpCommand(sceneName, SceneCommandType.UnloadAdditive, operation: null, isAwaited);
         }
 
         /// <summary>
@@ -1273,13 +1273,16 @@ namespace Mu3Library.Scene
         /// <br/> may be the one to activate that scene next. Any other command goes on and ends after the
         /// <br/> activation, and the log says what it waits for.
         /// </summary>
-        /// <param name="queueOrder">
-        /// The turn of the load the command activates, or <see cref="NotQueued"/> for a command that
-        /// <br/> starts a new operation.
+        /// <param name="operation">
+        /// The load the command activates, or null for a command that starts a new operation.
         /// </param>
-        private SceneCommandGate GuardHeldUpCommand(string sceneName, SceneCommandType commandType, int queueOrder, bool isAwaited)
+        private SceneCommandGate GuardHeldUpCommand(
+            string sceneName,
+            SceneCommandType commandType,
+            SceneOperation operation,
+            bool isAwaited)
         {
-            if (!TryGetSceneHoldingUp(queueOrder, out SceneOperation holder))
+            if (!TryGetSceneHoldingUp(operation, out SceneOperation holder))
             {
                 return SceneCommandGate.Proceed;
             }
@@ -1343,7 +1346,7 @@ namespace Mu3Library.Scene
             SceneCommandGate gate = GuardHeldUpCommand(
                 sceneName,
                 SceneCommandType.ActivateAdditive,
-                operation.QueueOrder,
+                operation,
                 isAwaited);
             if (gate.IsSettled)
             {
@@ -1502,25 +1505,29 @@ namespace Mu3Library.Scene
         }
 
         /// <summary>
-        /// Finds an additive scene that waits for its activation ahead of the given turn.
+        /// Finds a preloaded additive scene that waits for its activation ahead of the given load, or
+        /// <br/> ahead of a new operation when it is null. A scene whose turn is not known yet counts as
+        /// <br/> ahead of any other without one.
         /// </summary>
-        private bool TryGetSceneHoldingUp(int queueOrder, out SceneOperation holder)
+        private bool TryGetSceneHoldingUp(SceneOperation operation, out SceneOperation holder)
         {
-            holder = FindSceneHoldingUp(_loadAdditiveSceneOperations, queueOrder);
+            holder = FindSceneHoldingUp(_loadAdditiveSceneOperations, operation);
 #if MU3LIBRARY_ADDRESSABLES_SUPPORT
-            holder ??= FindSceneHoldingUp(_loadAdditiveAddressablesSceneOperations, queueOrder);
+            holder ??= FindSceneHoldingUp(_loadAdditiveAddressablesSceneOperations, operation);
 #endif
             return holder != null;
         }
 
-        private static SceneOperation FindSceneHoldingUp(Dictionary<string, SceneOperation> loadOperations, int queueOrder)
+        private static SceneOperation FindSceneHoldingUp(Dictionary<string, SceneOperation> loadOperations, SceneOperation operation)
         {
+            int queueOrder = operation?.QueueOrder ?? NotQueued;
             foreach (var pair in loadOperations)
             {
-                SceneOperation operation = pair.Value;
-                if (IsVisibleOperation(operation) && !operation.AutoActivate && operation.QueueOrder < queueOrder)
+                SceneOperation candidate = pair.Value;
+                if (candidate != operation && IsVisibleOperation(candidate)
+                    && !candidate.AutoActivate && candidate.QueueOrder <= queueOrder)
                 {
-                    return operation;
+                    return candidate;
                 }
             }
 

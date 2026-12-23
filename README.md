@@ -363,9 +363,9 @@ await _sceneLoader.LoadSingleSceneAsync("Main");
 await _sceneLoader.LoadSingleSceneWithAddressablesAsync("Sample_Addressables");
 ```
 
-A handler of any of these events may give the next command, such as the next load once a scene is loaded, or the activation once it is preloaded. The command takes effect at once, and its events follow once every subscriber heard the current one, so all of them hear the events in the order they happened.
+A handler of any of these events may give the next command, such as the next load once a scene is loaded, or the activation once it is preloaded. The command takes effect at once, and its events follow once every subscriber heard the current one, so all of them hear the events in the order they happened; only `OnSceneCommandRejected`, the answer to a command, comes within the call.
 
-A preloaded scene waits until the game activates it, and until then Unity ends no scene operation started after it, except that it still preloads other scenes. While an additive scene waits, a load or unload of another additive scene, or the activation of one preloaded later, therefore ends only after that scene is activated, and `SceneLoader` logs a warning that names both scenes. The awaited forms would never return if the same code activates the scene next, so they return `false` at once, and `OnSceneCommandRejected` gives the reason `ActivationPending`. When the player moves from one zone to the next, activate the new zone first, then unload the old one:
+A preloaded scene waits until the game activates it, and until then Unity ends no scene operation started after the preload, except that it still preloads other scenes. A load or unload of another additive scene, or the activation of one preloaded later, therefore ends only after that scene is activated, and `SceneLoader` logs a warning that names both scenes. The awaited forms would never return if the same code activates the scene next, so they return `false` at once, and `OnSceneCommandRejected` gives the reason `ActivationPending`. When the player moves from one zone to the next, activate the new zone first, then unload the old one:
 
 ```csharp
 await _sceneLoader.PreloadAdditiveSceneAsync("ZoneB"); // near the door

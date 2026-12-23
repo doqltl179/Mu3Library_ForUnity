@@ -82,7 +82,8 @@ namespace Mu3Library.Scene
 
     /// <summary>
     /// The events of the scene commands. A handler may give the next command: it takes effect at
-    /// <br/> once, and its events follow once every subscriber heard the current one.
+    /// <br/> once, and its events follow once every subscriber heard the current one. Only
+    /// <br/> <see cref="OnSceneCommandRejected"/>, the answer to the command, comes within the call.
     /// </summary>
     public partial interface ISceneLoaderEventBus
     {

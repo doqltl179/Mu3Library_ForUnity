@@ -9,6 +9,12 @@ using Cysharp.Threading.Tasks;
 using Mu3Library.Scene;
 using NUnit.Framework;
 using UnityEngine;
+#if MU3LIBRARY_ADDRESSABLES_SUPPORT
+using UnityEngine.AddressableAssets;
+using UnityEngine.AddressableAssets.ResourceLocators;
+using UnityEngine.ResourceManagement.ResourceLocations;
+using UnityEngine.ResourceManagement.ResourceProviders;
+#endif
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -35,8 +41,6 @@ namespace Mu3Library.Tests
 
         private SceneLoader _loader;
         private readonly List<SceneCommandRejectedInfo> _rejections = new();
-
-
 
         [SetUp]
         public void SetUp()
@@ -193,8 +197,8 @@ namespace Mu3Library.Tests
                 yield return RunUntilLoaded(SceneA, isAdditive: true);
             }
 
-            yield return Preload(SceneB);
-
+            // Right after the preload, before scene B is ready: Unity already runs them in this order.
+            Load(SceneB, isAdditive: true, autoActivate: false);
             LogAssert.Expect(LogType.Warning, new Regex($"waits.*{SceneA}.*{SceneB}"));
             if (isUnload)
             {
@@ -205,9 +209,18 @@ namespace Mu3Library.Tests
                 Load(SceneA, isAdditive: true, autoActivate: true);
             }
 
+            yield return RunUntil(() => PhaseOf(SceneB, isAdditive: true) == ScenePhase.Preloaded, "scene B was preloaded");
+            for (int i = 0; i < 10; i++)
+            {
+                _loader.Update();
+                yield return null;
+            }
+
+            ScenePhase expected = isUnload ? ScenePhase.None : ScenePhase.Loaded;
+            Assert.AreNotEqual(expected, PhaseOf(SceneA, isAdditive: true), "Unity holds the command for scene A up.");
+
             _loader.ActivateAdditiveScene(SceneB);
             yield return RunUntilLoaded(SceneB, isAdditive: true);
-            ScenePhase expected = isUnload ? ScenePhase.None : ScenePhase.Loaded;
             yield return RunUntil(() => PhaseOf(SceneA, isAdditive: true) == expected, "the command for scene A ended");
 
             Assert.IsEmpty(_rejections);
@@ -286,6 +299,47 @@ namespace Mu3Library.Tests
             Assert.IsTrue(task.GetAwaiter().GetResult(), "Scene A was loaded, though scene B is on its way since.");
             yield return RunUntilLoaded(SceneB, isAdditive: false);
         }
+
+#if MU3LIBRARY_ADDRESSABLES_SUPPORT
+        [UnityTest]
+        public IEnumerator AwaitedLoadWithAddressables_RightAfterAPreload_IsRejectedUntilTheActivation()
+        {
+            var initialization = Addressables.InitializeAsync(false);
+            yield return initialization;
+            Addressables.Release(initialization);
+
+            // Addressables loads a scene that is in no bundle by its asset path in the editor.
+            ResourceLocationMap locator = new(nameof(SceneLoaderTests));
+            foreach (string scene in new[] { SceneA, SceneB })
+            {
+                locator.Add(scene, new ResourceLocationBase(
+                    scene, PathOf(scene), typeof(SceneProvider).FullName, typeof(SceneInstance)));
+            }
+
+            Addressables.AddResourceLocator(locator);
+            try
+            {
+                _loader.PreloadAdditiveSceneWithAddressables(SceneB);
+                UniTask<bool> task = _loader.LoadAdditiveSceneWithAddressablesAsync(SceneA);
+                yield return RunUntil(() => task.Status.IsCompleted(), "the awaited load ended", maxSeconds: 2.0f);
+
+                Assert.IsFalse(task.GetAwaiter().GetResult());
+                Assert.AreEqual(1, _rejections.Count);
+                Assert.AreEqual(SceneCommandRejectReason.ActivationPending, _rejections[0].Reason);
+
+                yield return RunUntil(() => PhaseOf(SceneB, isAdditive: true) == ScenePhase.Preloaded, "scene B was preloaded");
+                _loader.ActivateAdditiveSceneWithAddressables(SceneB);
+                task = _loader.LoadAdditiveSceneWithAddressablesAsync(SceneA);
+                yield return RunUntil(() => task.Status.IsCompleted(), "the load ended after the activation");
+
+                Assert.IsTrue(task.GetAwaiter().GetResult());
+            }
+            finally
+            {
+                Addressables.RemoveResourceLocator(locator);
+            }
+        }
+#endif
 
         private UniTask<bool> RunAsync(SceneCommandType command, string scene) => command switch
         {
