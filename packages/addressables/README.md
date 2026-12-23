@@ -35,6 +35,20 @@ Dictionary<string, Texture2D> textures =
 
 `LoadAssets` hands each asset to its per-asset callback and then the list to its callback, and `LoadAssetsAsync` hands each asset to its per-asset callback before it returns the list. Both do so whether the call starts the load, joins a load of the same key and type still in progress, or is served from the cache. A call that joins a load in progress receives its per-asset calls all at once when the load completes, not as each asset loads.
 
+An awaited load that fails throws the exception Addressables reports to every caller waiting for it, and so does an awaited `DownloadDependenciesAsync`, whatever its `autoReleaseHandle` is. Addressables wraps the cause when the load ran inside another operation, so look for it with `GetBaseException()`: a key that does not exist is an `InvalidKeyException` there. A load that succeeds after its key was released, as when a screen closes while it runs, returns null, and `LoadAssetHandleAsync` returns a handle that is not valid. The callback forms do not throw: a failed load hands its callback null, and a failed download logs an error before it calls back. A key that matches no asset is no failure for `LoadAssetsWithKeys` and `LoadAssetsWithKeysAsync`, which hand an empty dictionary.
+
+```csharp
+try
+{
+    await _addressablesManager.DownloadDependenciesAsync("stage-2");
+}
+catch (Exception exception)
+{
+    // The assets are not there: tell the player and offer a retry.
+    Debug.LogWarning(exception);
+}
+```
+
 The manager caches what it loads under the key it was loaded with. `LoadAsset` and the list loads count no callers: `ReleaseCachedAsset(key)` releases every handle the manager holds for that key, for every caller that loaded it, and `ClearCache` does the same for every key, so when several features load the same key that way, one owner releases it, once none of them needs its assets any more.
 
 To let each feature release only its own share of an asset, load it with a handle: `LoadAssetHandle` and `LoadAssetHandleAsync` load as `LoadAsset` and `LoadAssetAsync` do and hand each caller an `AssetHandle<T>`, an `IDisposable` with the `Asset`. The manager counts the handles of each key and type and releases the cached asset when the last one is disposed; disposing a handle again counts nothing, and a call that joins a load in progress gets its handle when the load completes. `ReleaseCachedAsset` and `ClearCache` still release the asset whatever handles remain, which then read `IsValid` false and hand a null `Asset`, and disposing them afterwards releases nothing. A load that fails hands `LoadAssetHandle`'s callback a handle that is not valid, while `LoadAssetHandleAsync` throws, as `LoadAssetAsync` does. Mix the two kinds of load of one key and type only if the handles' owners may release the asset under a caller of `LoadAsset`.
