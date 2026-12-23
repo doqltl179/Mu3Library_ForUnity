@@ -13,7 +13,7 @@ namespace Mu3Library.Scene
                 sceneName,
                 startCommand: name => TryPreloadSingleScene(name, autoActivate: false),
                 isCompleted: IsSingleScenePreloaded,
-                isInProgress: IsSingleSceneOperationInProgressFor);
+                findOperation: FindSingleSceneOperation);
         }
 
         public UniTask<bool> ActivateSingleSceneAsync(string sceneName)
@@ -22,7 +22,7 @@ namespace Mu3Library.Scene
                 sceneName,
                 startCommand: TryActivateSingleScene,
                 isCompleted: IsSingleSceneLoaded,
-                isInProgress: IsSingleSceneOperationInProgressFor);
+                findOperation: FindSingleSceneOperation);
         }
 
         public UniTask<bool> LoadSingleSceneAsync(string sceneName)
@@ -31,7 +31,7 @@ namespace Mu3Library.Scene
                 sceneName,
                 startCommand: name => TryPreloadSingleScene(name, autoActivate: true),
                 isCompleted: IsSingleSceneLoaded,
-                isInProgress: IsSingleSceneOperationInProgressFor);
+                findOperation: FindSingleSceneOperation);
         }
 
         public UniTask<bool> PreloadAdditiveSceneAsync(string sceneName)
@@ -40,41 +40,42 @@ namespace Mu3Library.Scene
                 sceneName,
                 startCommand: name => TryPreloadAdditiveScene(name, autoActivate: false),
                 isCompleted: IsAdditiveScenePreloaded,
-                isInProgress: IsAdditiveSceneOperationInProgressFor);
+                findOperation: FindAdditiveSceneLoad);
         }
 
         public UniTask<bool> ActivateAdditiveSceneAsync(string sceneName)
         {
             return RunSceneCommandAsync(
                 sceneName,
-                startCommand: TryActivateAdditiveScene,
+                startCommand: name => TryActivateAdditiveScene(name, isAwaited: true),
                 isCompleted: IsAdditiveSceneLoaded,
-                isInProgress: IsAdditiveSceneOperationInProgressFor);
+                findOperation: FindAdditiveSceneLoad);
         }
 
         public UniTask<bool> LoadAdditiveSceneAsync(string sceneName)
         {
             return RunSceneCommandAsync(
                 sceneName,
-                startCommand: name => TryPreloadAdditiveScene(name, autoActivate: true),
+                startCommand: name => TryPreloadAdditiveScene(name, autoActivate: true, isAwaited: true),
                 isCompleted: IsAdditiveSceneLoaded,
-                isInProgress: IsAdditiveSceneOperationInProgressFor);
+                findOperation: FindAdditiveSceneLoad);
         }
 
         public UniTask<bool> UnloadAdditiveSceneAsync(string sceneName)
         {
             return RunSceneCommandAsync(
                 sceneName,
-                startCommand: TryStartUnloadAdditiveScene,
+                startCommand: name => TryStartUnloadAdditiveScene(name, isAwaited: true),
                 isCompleted: IsAdditiveSceneUnloaded,
-                isInProgress: IsAdditiveSceneUnloadInProgressFor);
+                findOperation: FindAdditiveSceneUnload);
         }
 
+        /// <param name="findOperation">Gives the running operation that the command waits for, or null.</param>
         private async UniTask<bool> RunSceneCommandAsync(
             string sceneName,
             Func<string, bool> startCommand,
             Func<string, bool> isCompleted,
-            Func<string, bool> isInProgress)
+            Func<string, SceneOperation> findOperation)
         {
             if (!startCommand(sceneName))
             {
@@ -86,13 +87,17 @@ namespace Mu3Library.Scene
                 return true;
             }
 
-            if (!isInProgress(sceneName))
+            SceneOperation operation = findOperation(sceneName);
+            if (operation == null)
             {
                 return false;
             }
 
-            await UniTask.WaitUntil(() => isCompleted(sceneName) || !isInProgress(sceneName));
-            return isCompleted(sceneName);
+            // The operation answers for itself once it ended, since a handler may have given the next
+            // command by then, which moves the status of the scene on.
+            await UniTask.WaitUntil(() =>
+                operation.HasUnitySceneEvent || isCompleted(sceneName) || findOperation(sceneName) != operation);
+            return operation.HasUnitySceneEvent || isCompleted(sceneName);
         }
 
         private bool IsSingleScenePreloaded(string sceneName)
@@ -109,9 +114,9 @@ namespace Mu3Library.Scene
                 && status.Phase == ScenePhase.Loaded;
         }
 
-        private bool IsSingleSceneOperationInProgressFor(string sceneName)
+        private SceneOperation FindSingleSceneOperation(string sceneName)
         {
-            return TryGetSingleSceneOperation(out SceneOperation operation) && operation.SceneName == sceneName;
+            return TryGetSingleSceneOperation(out SceneOperation operation) && operation.SceneName == sceneName ? operation : null;
         }
 
         private bool IsAdditiveScenePreloaded(string sceneName)
@@ -131,14 +136,14 @@ namespace Mu3Library.Scene
             return !TryGetAdditiveSceneStatus(sceneName, out _);
         }
 
-        private bool IsAdditiveSceneOperationInProgressFor(string sceneName)
+        private SceneOperation FindAdditiveSceneLoad(string sceneName)
         {
-            return TryGetAdditiveSceneOperation(sceneName, out SceneOperation operation) && !operation.IsUnload;
+            return TryGetAdditiveSceneOperation(sceneName, out SceneOperation operation) && !operation.IsUnload ? operation : null;
         }
 
-        private bool IsAdditiveSceneUnloadInProgressFor(string sceneName)
+        private SceneOperation FindAdditiveSceneUnload(string sceneName)
         {
-            return TryGetAdditiveSceneOperation(sceneName, out SceneOperation operation) && operation.IsUnload;
+            return TryGetAdditiveSceneOperation(sceneName, out SceneOperation operation) && operation.IsUnload ? operation : null;
         }
     }
 }

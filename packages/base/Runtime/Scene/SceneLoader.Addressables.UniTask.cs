@@ -11,7 +11,7 @@ namespace Mu3Library.Scene
                 key,
                 startCommand: name => TryPreloadSingleSceneWithAddressables(name, autoActivate: false),
                 isCompleted: IsSingleAddressableScenePreloaded,
-                isInProgress: IsSingleSceneOperationInProgressFor);
+                findOperation: FindSingleSceneOperation);
         }
 
         public UniTask<bool> ActivateSingleSceneWithAddressablesAsync(string key)
@@ -20,7 +20,7 @@ namespace Mu3Library.Scene
                 key,
                 startCommand: TryActivateSingleSceneWithAddressables,
                 isCompleted: IsSingleAddressableSceneLoaded,
-                isInProgress: IsSingleSceneOperationInProgressFor);
+                findOperation: FindSingleSceneOperation);
         }
 
         public UniTask<bool> LoadSingleSceneWithAddressablesAsync(string key)
@@ -29,7 +29,7 @@ namespace Mu3Library.Scene
                 key,
                 startCommand: name => TryPreloadSingleSceneWithAddressables(name, autoActivate: true),
                 isCompleted: IsSingleAddressableSceneLoaded,
-                isInProgress: IsSingleSceneOperationInProgressFor);
+                findOperation: FindSingleSceneOperation);
         }
 
         public UniTask<bool> PreloadAdditiveSceneWithAddressablesAsync(string key)
@@ -38,34 +38,34 @@ namespace Mu3Library.Scene
                 key,
                 startCommand: name => TryPreloadAdditiveSceneWithAddressables(name, autoActivate: false),
                 isCompleted: IsAdditiveScenePreloaded,
-                isInProgress: IsAdditiveSceneOperationInProgressFor);
+                findOperation: FindAdditiveSceneLoad);
         }
 
         public UniTask<bool> ActivateAdditiveSceneWithAddressablesAsync(string key)
         {
             return RunSceneCommandAsync(
                 key,
-                startCommand: TryActivateAdditiveSceneWithAddressables,
+                startCommand: name => TryActivateAdditiveSceneWithAddressables(name, isAwaited: true),
                 isCompleted: IsAdditiveSceneLoaded,
-                isInProgress: IsAdditiveSceneOperationInProgressFor);
+                findOperation: FindAdditiveSceneLoad);
         }
 
         public UniTask<bool> LoadAdditiveSceneWithAddressablesAsync(string key)
         {
             return RunSceneCommandAsync(
                 key,
-                startCommand: name => TryPreloadAdditiveSceneWithAddressables(name, autoActivate: true),
+                startCommand: name => TryPreloadAdditiveSceneWithAddressables(name, autoActivate: true, isAwaited: true),
                 isCompleted: IsAdditiveSceneLoaded,
-                isInProgress: IsAdditiveSceneOperationInProgressFor);
+                findOperation: FindAdditiveSceneLoad);
         }
 
         public UniTask<bool> UnloadAdditiveSceneWithAddressablesAsync(string key, bool autoReleaseHandle = true)
         {
             return RunSceneCommandAsync(
                 key,
-                startCommand: name => TryStartUnloadAdditiveSceneWithAddressables(name, autoReleaseHandle),
+                startCommand: name => TryStartUnloadAdditiveSceneWithAddressables(name, autoReleaseHandle, isAwaited: true),
                 isCompleted: IsAdditiveSceneUnloaded,
-                isInProgress: IsAdditiveSceneUnloadInProgressFor);
+                findOperation: FindAdditiveSceneUnload);
         }
 
         private bool IsSingleAddressableScenePreloaded(string key)

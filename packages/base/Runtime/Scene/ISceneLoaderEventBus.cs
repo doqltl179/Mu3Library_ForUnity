@@ -21,6 +21,12 @@ namespace Mu3Library.Scene
         Busy,
         NotPreloaded,
         NotLoaded,
+
+        /// <summary>
+        /// The command was awaited, and Unity cannot end it before another additive scene, preloaded
+        /// <br/> earlier, is activated. Activate that scene first, then give the command again.
+        /// </summary>
+        ActivationPending,
     }
 
     public readonly struct SceneCommandRejectedInfo
@@ -74,6 +80,11 @@ namespace Mu3Library.Scene
         }
     }
 
+    /// <summary>
+    /// The events of the scene commands. A handler may give the next command: it takes effect at
+    /// <br/> once, and its events follow once every subscriber heard the current one. Only
+    /// <br/> <see cref="OnSceneCommandRejected"/>, the answer to the command, comes within the call.
+    /// </summary>
     public partial interface ISceneLoaderEventBus
     {
         public event Action<string> OnSingleSceneLoadStarted;

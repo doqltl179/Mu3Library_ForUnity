@@ -100,7 +100,7 @@ namespace Mu3Library.Scene
             return ActivatePreloadedSingleScene(key, _currentSingleSceneStatusName);
         }
 
-        private bool TryPreloadAdditiveSceneWithAddressables(string key, bool autoActivate)
+        private bool TryPreloadAdditiveSceneWithAddressables(string key, bool autoActivate, bool isAwaited = false)
         {
             SceneCommandType commandType = autoActivate ? SceneCommandType.LoadAdditive : SceneCommandType.PreloadAdditive;
             if (string.IsNullOrEmpty(key))
@@ -113,7 +113,7 @@ namespace Mu3Library.Scene
                 return true;
             }
 
-            SceneCommandGate gate = GuardAdditiveScenePreload(key, commandType, autoActivate);
+            SceneCommandGate gate = GuardAdditiveScenePreload(key, commandType, autoActivate, isAwaited);
             if (gate.IsSettled)
             {
                 return gate.Result;
@@ -128,24 +128,24 @@ namespace Mu3Library.Scene
             return true;
         }
 
-        private bool TryActivateAdditiveSceneWithAddressables(string key)
+        private bool TryActivateAdditiveSceneWithAddressables(string key, bool isAwaited = false)
         {
             if (string.IsNullOrEmpty(key))
             {
                 return RejectSceneCommand(key, SceneCommandType.ActivateAdditive, SceneCommandRejectReason.InvalidSceneName);
             }
 
-            return ActivatePreloadedAdditiveScene(key);
+            return ActivatePreloadedAdditiveScene(key, isAwaited);
         }
 
-        private bool TryStartUnloadAdditiveSceneWithAddressables(string key, bool autoReleaseHandle)
+        private bool TryStartUnloadAdditiveSceneWithAddressables(string key, bool autoReleaseHandle, bool isAwaited = false)
         {
             if (string.IsNullOrEmpty(key))
             {
                 return RejectSceneCommand(key, SceneCommandType.UnloadAdditive, SceneCommandRejectReason.InvalidSceneName);
             }
 
-            SceneCommandGate gate = GuardAdditiveSceneUnload(key);
+            SceneCommandGate gate = GuardAdditiveSceneUnload(key, isAwaited);
             if (gate.IsSettled)
             {
                 return gate.Result;
@@ -218,10 +218,13 @@ namespace Mu3Library.Scene
             return operation;
         }
 
-        private static void TrackAddressablesCompletion(AsyncOperationHandle<SceneInstance> handle, SceneOperation operation)
+        private void TrackAddressablesCompletion(AsyncOperationHandle<SceneInstance> handle, SceneOperation operation)
         {
             handle.Completed += completed =>
             {
+                // Addressables gives the scene to Unity only once the scene's bundles are loaded, which
+                // it does not report, so the turn is known only here: loads complete in their turn.
+                operation.QueueOrder = _nextQueueOrder++;
                 operation.HasCompletionResult = true;
                 operation.CompletedSuccessfully = completed.Status == AsyncOperationStatus.Succeeded;
                 if (!operation.CompletedSuccessfully)
@@ -255,22 +258,21 @@ namespace Mu3Library.Scene
             bool succeeded = IsAddressablesOperationSuccessful(operation);
             Debug.Log($"Addressable single scene operation end. key: {key} succeeded={succeeded}");
 
+            // The command ends before it is reported, so IsLoading and the status queries already
+            // say so inside the handler, and a handler may start the next load.
+            _singleAddressablesSceneOperation = null;
+
             if (succeeded)
             {
                 FinalizeSingleSceneLoaded(
                     operation,
                     ResolveLoadedSceneName(operation),
                     ResolveLoadedScene(operation));
-                _singleAddressablesSceneOperation = null;
                 return;
             }
 
             Debug.LogError($"Addressable single scene load failed. key: {key}");
             ReleaseFailedLoadHandle(operation);
-
-            // The failed command ends before it is reported, so IsLoading and the status queries
-            // already say so inside the handler, and a handler may start the next load.
-            _singleAddressablesSceneOperation = null;
             EmitSceneLoadFailed(operation);
         }
 
@@ -280,10 +282,10 @@ namespace Mu3Library.Scene
         /// </summary>
         private void EmitSceneLoadFailed(SceneOperation operation)
         {
-            OnSceneLoadFailed?.Invoke(new SceneLoadFailedInfo(
+            RaiseInOrder(() => OnSceneLoadFailed?.Invoke(new SceneLoadFailedInfo(
                 operation.SceneName,
                 operation.IsAdditive,
-                operation.FailureMessage ?? string.Empty));
+                operation.FailureMessage ?? string.Empty)));
         }
 
         /// <summary>

@@ -363,6 +363,17 @@ await _sceneLoader.LoadSingleSceneAsync("Main");
 await _sceneLoader.LoadSingleSceneWithAddressablesAsync("Sample_Addressables");
 ```
 
+A handler of any of these events may give the next command, such as the next load once a scene is loaded, or the activation once it is preloaded. The command takes effect at once, and its events follow once every subscriber heard the current one, so all of them hear the events in the order they happened; only `OnSceneCommandRejected`, the answer to a command, comes within the call.
+
+A preloaded scene waits until the game activates it, and until then Unity ends no scene operation started after the preload, except that it still preloads other scenes. A load or unload of another additive scene, or the activation of one preloaded later, therefore ends only after that scene is activated, and `SceneLoader` logs a warning that names both scenes. The awaited forms would never return if the same code activates the scene next, so they return `false` at once, and `OnSceneCommandRejected` gives the reason `ActivationPending`. An Addressables scene reaches Unity only once its bundles are loaded, so there even a load started before the preload can end up waiting behind it: preload the next scene once the current loads ended. When the player moves from one zone to the next, activate the new zone first, then unload the old one:
+
+```csharp
+await _sceneLoader.PreloadAdditiveSceneAsync("ZoneB"); // near the door
+
+await _sceneLoader.ActivateAdditiveSceneAsync("ZoneB"); // at the door
+await _sceneLoader.UnloadAdditiveSceneAsync("ZoneA");
+```
+
 ### State Machine
 `StateMachine<TKey>` (`Mu3Library.States`) moves between states that a game registers under keys, usually an enum: a game flow from boot to title, lobby, game, and results, a UI flow, or an enemy's behavior. A state, usually a `State` subclass, overrides what it needs: `Enter` and `Exit`, which may `yield` to wait as a coroutine does, and `Update`. The machine steps these routines from its own `Update`, so it waits for `null`, a nested routine, a `CustomYieldInstruction` such as `WaitUntil` or `WaitForSecondsRealtime`, and an `AsyncOperation`, but `WaitForSeconds` and the other `YieldInstruction`s wait one frame only, with a warning: wait for time with `WaitForSecondsRealtime` or `WaitUntil` instead. A transition exits the current state, waiting until its `Exit` ends, then enters the new one, waiting until its `Enter` ends, and raises `OnStateChanged`; one that waits for nothing ends within `ChangeState`. Requests that come while a transition waits run one by one in the order they came. `AddGuard` adds a condition that can block a transition, which `OnTransitionBlocked` reports, and `Back` returns to the previous state, one step: the machine keeps no history, so a second `Back` returns to where the first one left. The owner calls `Update` every frame, which steps a transition that waits and otherwise updates the current state. With UniTask, a state derived from `AsyncState` awaits its `EnterAsync` and `ExitAsync` instead. The machine is tied to no scene loader or UI system; here a game flow loads its scenes with `SceneLoader`:
 

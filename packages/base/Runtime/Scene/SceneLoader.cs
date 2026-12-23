@@ -29,10 +29,13 @@ namespace Mu3Library.Scene
             public UnityEngine.SceneManagement.Scene UnityScene;
             public bool HasUnitySceneEvent;
             public AsyncOperation Operation;
+            // The load's turn among the scene operations Unity runs, NotQueued until it is known.
+            public int QueueOrder = NotQueued;
         }
 
         private const string UnnamedAddressableScene = "UnnamedAddressableScene";
         private const float BuiltInScenePreloadCompletionProgress = 0.9f;
+        private const int NotQueued = int.MaxValue;
 
         public int LoadingCount => GetTrackedOperationCount();
         public bool IsLoading => LoadingCount > 0;
@@ -43,11 +46,15 @@ namespace Mu3Library.Scene
 
         private readonly HashSet<string> _currentAdditiveScenes = new();
 
+        private int _nextQueueOrder = 0;
         private SceneOperation _singleSceneOperation = null;
         private readonly Dictionary<string, SceneOperation> _loadAdditiveSceneOperations = new();
         private readonly Dictionary<string, SceneOperation> _unloadAdditiveSceneOperations = new();
 
         private readonly SubscribeHandler _subscribeHandler = new();
+
+        private readonly Queue<Action> _pendingEvents = new();
+        private bool _isRaisingEvents = false;
 
         public event Action<string> OnSingleSceneLoadStarted;
         public event Action<string, float> OnSingleScenePreloadProgress;
@@ -350,7 +357,7 @@ namespace Mu3Library.Scene
             return ActivatePreloadedSingleScene(sceneName, _currentSceneName);
         }
 
-        private bool TryPreloadAdditiveScene(string sceneName, bool autoActivate)
+        private bool TryPreloadAdditiveScene(string sceneName, bool autoActivate, bool isAwaited = false)
         {
             SceneCommandType commandType = autoActivate ? SceneCommandType.LoadAdditive : SceneCommandType.PreloadAdditive;
             if (!ValidateSceneCommand(sceneName, commandType))
@@ -363,7 +370,7 @@ namespace Mu3Library.Scene
                 return true;
             }
 
-            SceneCommandGate gate = GuardAdditiveScenePreload(sceneName, commandType, autoActivate);
+            SceneCommandGate gate = GuardAdditiveScenePreload(sceneName, commandType, autoActivate, isAwaited);
             if (gate.IsSettled)
             {
                 return gate.Result;
@@ -385,24 +392,24 @@ namespace Mu3Library.Scene
             return true;
         }
 
-        private bool TryActivateAdditiveScene(string sceneName)
+        private bool TryActivateAdditiveScene(string sceneName, bool isAwaited = false)
         {
             if (!ValidateSceneCommand(sceneName, SceneCommandType.ActivateAdditive))
             {
                 return false;
             }
 
-            return ActivatePreloadedAdditiveScene(sceneName);
+            return ActivatePreloadedAdditiveScene(sceneName, isAwaited);
         }
 
-        private bool TryStartUnloadAdditiveScene(string sceneName)
+        private bool TryStartUnloadAdditiveScene(string sceneName, bool isAwaited = false)
         {
             if (!ValidateSceneCommand(sceneName, SceneCommandType.UnloadAdditive))
             {
                 return false;
             }
 
-            SceneCommandGate gate = GuardAdditiveSceneUnload(sceneName);
+            SceneCommandGate gate = GuardAdditiveSceneUnload(sceneName, isAwaited);
             if (gate.IsSettled)
             {
                 return gate.Result;
@@ -425,6 +432,7 @@ namespace Mu3Library.Scene
                 SceneName = sceneName,
                 ResolvedSceneName = sceneName,
                 Operation = operation,
+                QueueOrder = _nextQueueOrder++,
                 IsAdditive = isAdditive,
                 IsUnload = false,
                 AutoActivate = autoActivate,
@@ -467,17 +475,15 @@ namespace Mu3Library.Scene
                 return;
             }
 
-            if (!UpdateOperation(_singleSceneOperation))
+            SceneOperation operation = _singleSceneOperation;
+            if (!UpdateOperation(operation))
             {
                 return;
             }
 
-            FinalizeSingleSceneLoaded(
-                _singleSceneOperation,
-                ResolveLoadedSceneName(_singleSceneOperation),
-                ResolveLoadedScene(_singleSceneOperation));
-
+            // Taken out of tracking before it is reported, since a handler may start the next load.
             _singleSceneOperation = null;
+            FinalizeSingleSceneLoaded(operation, ResolveLoadedSceneName(operation), ResolveLoadedScene(operation));
         }
 
         private void UpdateLoadAdditiveOperations()
@@ -636,7 +642,12 @@ namespace Mu3Library.Scene
             EmitStatusChanged(operation, force);
         }
 
-        private void EmitStatusChanged(SceneOperation operation, bool force = false)
+        /// <summary>
+        /// Reports the operation's phase and progress when either changed, or always with
+        /// <br/> <paramref name="force"/>.
+        /// </summary>
+        /// <param name="reportEnd">Raises the events that follow the last phase of the operation.</param>
+        private void EmitStatusChanged(SceneOperation operation, bool force = false, Action reportEnd = null)
         {
             SceneStatus status = CreateStatus(operation);
             bool firstReport = !operation.HasReportedStatus;
@@ -648,12 +659,57 @@ namespace Mu3Library.Scene
                 return;
             }
 
-            EmitLifecycleCallbacks(status, phaseChanged, progressChanged);
-            EmitLifecycleInfo(operation);
-
+            // Recorded before the events go out: a handler may give a command that moves this very
+            // operation on.
             operation.HasReportedStatus = true;
             operation.LastReportedPhase = status.Phase;
             operation.LastReportedProgress = status.Progress;
+
+            RaiseStatusEvents(status, CreateLifecycleInfo(operation), phaseChanged, progressChanged, reportEnd);
+        }
+
+        // Apart from EmitStatusChanged, which runs every frame, so only a change allocates a closure.
+        private void RaiseStatusEvents(
+            SceneStatus status,
+            SceneLifecycleInfo info,
+            bool phaseChanged,
+            bool progressChanged,
+            Action reportEnd)
+        {
+            RaiseInOrder(() =>
+            {
+                EmitLifecycleCallbacks(status, phaseChanged, progressChanged);
+                EmitLifecycleInfo(info);
+                reportEnd?.Invoke();
+            });
+        }
+
+        /// <summary>
+        /// Raises events one report after another. A command that a handler gives takes effect at
+        /// <br/> once, but its events wait until the report being raised went out to every subscriber,
+        /// <br/> so all of them hear the events in the order they happened. What a handler that throws
+        /// <br/> leaves waiting goes out with the next report.
+        /// </summary>
+        private void RaiseInOrder(Action raise)
+        {
+            _pendingEvents.Enqueue(raise);
+            if (_isRaisingEvents)
+            {
+                return;
+            }
+
+            _isRaisingEvents = true;
+            try
+            {
+                while (_pendingEvents.Count > 0)
+                {
+                    _pendingEvents.Dequeue().Invoke();
+                }
+            }
+            finally
+            {
+                _isRaisingEvents = false;
+            }
         }
 
         private void EmitLifecycleCallbacks(SceneStatus status, bool phaseChanged, bool progressChanged)
@@ -720,9 +776,8 @@ namespace Mu3Library.Scene
             }
         }
 
-        private void EmitLifecycleInfo(SceneOperation operation)
+        private void EmitLifecycleInfo(SceneLifecycleInfo info)
         {
-            SceneLifecycleInfo info = CreateLifecycleInfo(operation);
             if (info.IsAdditive)
             {
                 OnAdditiveSceneLifecycle?.Invoke(info);
@@ -847,10 +902,13 @@ namespace Mu3Library.Scene
             _currentSingleSceneStatusName = operation.SceneName;
             _currentAdditiveScenes.Clear();
 
-            EmitStatusChanged(operation, force: true);
+            // The command is over before it is reported, so a handler may give the next one.
             operation.HasUnitySceneEvent = true;
-            OnSingleSceneLoaded?.Invoke(operation.SceneName);
-            OnSingleSceneChanged?.Invoke(previousSceneName, _currentSceneName);
+            EmitStatusChanged(operation, force: true, reportEnd: () =>
+            {
+                OnSingleSceneLoaded?.Invoke(operation.SceneName);
+                OnSingleSceneChanged?.Invoke(previousSceneName, loadedSceneName);
+            });
         }
 
         private void FinalizeAdditiveSceneLoaded(SceneOperation operation, string loadedSceneName, UnityEngine.SceneManagement.Scene loadedScene)
@@ -875,9 +933,10 @@ namespace Mu3Library.Scene
 #endif
 
             _currentAdditiveScenes.Add(operation.SceneName);
-            EmitStatusChanged(operation, force: true);
+
+            // Over before it is reported, as the single scene load is.
             operation.HasUnitySceneEvent = true;
-            OnAdditiveSceneLoaded?.Invoke(operation.SceneName);
+            EmitStatusChanged(operation, force: true, reportEnd: () => OnAdditiveSceneLoaded?.Invoke(operation.SceneName));
         }
 
         private void FinalizeAdditiveSceneUnloaded(SceneOperation operation)
@@ -899,9 +958,10 @@ namespace Mu3Library.Scene
 #endif
 
             _currentAdditiveScenes.Remove(operation.SceneName);
-            EmitStatusChanged(operation, force: true);
+
+            // Over before it is reported, as the single scene load is.
             operation.HasUnitySceneEvent = true;
-            OnAdditiveSceneUnloaded?.Invoke(operation.SceneName);
+            EmitStatusChanged(operation, force: true, reportEnd: () => OnAdditiveSceneUnloaded?.Invoke(operation.SceneName));
         }
 
         private SceneStatus CreateStatus(SceneOperation operation)
@@ -1134,7 +1194,11 @@ namespace Mu3Library.Scene
         /// The checks every additive scene preload shares once its name is validated and the
         /// <br/> already-loaded case is out of the way.
         /// </summary>
-        private SceneCommandGate GuardAdditiveScenePreload(string sceneName, SceneCommandType commandType, bool autoActivate)
+        private SceneCommandGate GuardAdditiveScenePreload(
+            string sceneName,
+            SceneCommandType commandType,
+            bool autoActivate,
+            bool isAwaited)
         {
             if (TryGetAdditiveSceneOperation(sceneName, out SceneOperation existingOperation))
             {
@@ -1146,6 +1210,12 @@ namespace Mu3Library.Scene
 
                 if (autoActivate)
                 {
+                    SceneCommandGate gate = GuardHeldUpCommand(sceneName, commandType, existingOperation, isAwaited);
+                    if (gate.IsSettled)
+                    {
+                        return gate;
+                    }
+
                     RequestActivation(existingOperation);
                 }
 
@@ -1158,7 +1228,10 @@ namespace Mu3Library.Scene
                     RejectSceneCommand(sceneName, commandType, SceneCommandRejectReason.Busy));
             }
 
-            return SceneCommandGate.Proceed;
+            // Unity prepares a scene behind a preloaded one and holds up only its activation.
+            return autoActivate
+                ? GuardHeldUpCommand(sceneName, commandType, operation: null, isAwaited)
+                : SceneCommandGate.Proceed;
         }
 
         /// <summary>
@@ -1166,7 +1239,7 @@ namespace Mu3Library.Scene
         /// <br/> is neither loaded nor pending cannot be unloaded, an unload already running is the
         /// <br/> command itself, and any other pending operation blocks it.
         /// </summary>
-        private SceneCommandGate GuardAdditiveSceneUnload(string sceneName)
+        private SceneCommandGate GuardAdditiveSceneUnload(string sceneName, bool isAwaited)
         {
             if (!_currentAdditiveScenes.Contains(sceneName) && !TryGetAdditiveSceneOperation(sceneName, out _))
             {
@@ -1191,6 +1264,37 @@ namespace Mu3Library.Scene
                     RejectSceneCommand(sceneName, SceneCommandType.UnloadAdditive, SceneCommandRejectReason.Busy));
             }
 
+            return GuardHeldUpCommand(sceneName, SceneCommandType.UnloadAdditive, operation: null, isAwaited);
+        }
+
+        /// <summary>
+        /// The check for a command that Unity would hold up. A preloaded scene lets no later scene
+        /// <br/> operation end until it is activated, so an awaited command is rejected, since its caller
+        /// <br/> may be the one to activate that scene next. Any other command goes on and ends after the
+        /// <br/> activation, and the log says what it waits for.
+        /// </summary>
+        /// <param name="operation">
+        /// The load the command activates, or null for a command that starts a new operation.
+        /// </param>
+        private SceneCommandGate GuardHeldUpCommand(
+            string sceneName,
+            SceneCommandType commandType,
+            SceneOperation operation,
+            bool isAwaited)
+        {
+            if (!TryGetSceneHoldingUp(operation, out SceneOperation holder))
+            {
+                return SceneCommandGate.Proceed;
+            }
+
+            if (isAwaited)
+            {
+                return SceneCommandGate.Settled(
+                    RejectSceneCommand(sceneName, commandType, SceneCommandRejectReason.ActivationPending));
+            }
+
+            Debug.LogWarning($"Scene command waits. command={commandType} sceneName: {sceneName}. " +
+                $"It ends only after the scene preloaded before it is activated: {holder.SceneName}");
             return SceneCommandGate.Proceed;
         }
 
@@ -1222,7 +1326,7 @@ namespace Mu3Library.Scene
         /// <summary>
         /// Activates the preloaded additive scene, shared by every backend.
         /// </summary>
-        private bool ActivatePreloadedAdditiveScene(string sceneName)
+        private bool ActivatePreloadedAdditiveScene(string sceneName, bool isAwaited = false)
         {
             if (IsAdditiveSceneAlreadyLoaded(sceneName))
             {
@@ -1237,6 +1341,16 @@ namespace Mu3Library.Scene
             if (!IsActivatablePhase(operation))
             {
                 return RejectSceneCommand(sceneName, SceneCommandType.ActivateAdditive, SceneCommandRejectReason.NotPreloaded);
+            }
+
+            SceneCommandGate gate = GuardHeldUpCommand(
+                sceneName,
+                SceneCommandType.ActivateAdditive,
+                operation,
+                isAwaited);
+            if (gate.IsSettled)
+            {
+                return gate.Result;
             }
 
             RequestActivation(operation);
@@ -1388,6 +1502,36 @@ namespace Mu3Library.Scene
             inProgress |= HasVisibleOperations(_loadAdditiveAddressablesSceneOperations) || HasVisibleOperations(_unloadAdditiveAddressablesSceneOperations);
 #endif
             return inProgress;
+        }
+
+        /// <summary>
+        /// Finds a preloaded additive scene that waits for its activation ahead of the given load, or
+        /// <br/> ahead of a new operation when it is null. A scene whose turn is not known yet counts as
+        /// <br/> ahead of any other without one.
+        /// </summary>
+        private bool TryGetSceneHoldingUp(SceneOperation operation, out SceneOperation holder)
+        {
+            holder = FindSceneHoldingUp(_loadAdditiveSceneOperations, operation);
+#if MU3LIBRARY_ADDRESSABLES_SUPPORT
+            holder ??= FindSceneHoldingUp(_loadAdditiveAddressablesSceneOperations, operation);
+#endif
+            return holder != null;
+        }
+
+        private static SceneOperation FindSceneHoldingUp(Dictionary<string, SceneOperation> loadOperations, SceneOperation operation)
+        {
+            int queueOrder = operation?.QueueOrder ?? NotQueued;
+            foreach (var pair in loadOperations)
+            {
+                SceneOperation candidate = pair.Value;
+                if (candidate != operation && IsVisibleOperation(candidate)
+                    && !candidate.AutoActivate && candidate.QueueOrder <= queueOrder)
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
         }
 
         private static bool IsVisibleOperation(SceneOperation operation)
