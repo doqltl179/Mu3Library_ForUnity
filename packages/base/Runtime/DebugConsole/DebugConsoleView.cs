@@ -226,6 +226,12 @@ namespace Mu3Library.DebugConsole
             {
                 PickLines(lines);
             }
+            else if (current.type == EventType.ScrollWheel)
+            {
+                // A view that just scrolled to the end is at float.MaxValue, which a turn of the wheel
+                // is too small to change.
+                _scroll.y = Mathf.Min(_scroll.y, Mathf.Max(0f, _endScroll));
+            }
 
             _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.ExpandHeight(true));
             bool isRepaint = current.type == EventType.Repaint;
@@ -275,7 +281,7 @@ namespace Mu3Library.DebugConsole
             else if (newest.Time != _newestLine.Time || newest.Text != _newestLine.Text)
             {
                 // A full console drops a line for each one it adds, so the count stays. DrawLines then
-                // follows the new line only from the end, and leaves a view scrolled up where it is.
+                // follows the new line only from the end, and keeps the scroll position otherwise.
                 _hasReplacedLine = true;
             }
 

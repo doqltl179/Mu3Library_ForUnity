@@ -62,13 +62,13 @@ namespace Mu3Library.Tests
 
         private float Scroll => ((Vector2)ScrollField.GetValue(_view)).y;
 
-        // Twice, since the view scrolls to the end after it drew the new lines.
+        private void DrawFrame() => _window.SendEvent(new Event { type = EventType.Repaint });
+
+        // Two frames, since the view scrolls to the end after it drew the new lines.
         private void Draw()
         {
-            for (int i = 0; i < 2; i++)
-            {
-                _window.SendEvent(new Event { type = EventType.Repaint });
-            }
+            DrawFrame();
+            DrawFrame();
         }
 
         private void TurnWheelUp() => _window.SendEvent(new Event
@@ -114,6 +114,21 @@ namespace Mu3Library.Tests
             Draw();
 
             Assert.That(Scroll, Is.EqualTo(scrolledUp));
+            Assert.That(Scroll, Is.LessThan(GetEnd()));
+        }
+
+        [Test]
+        public void WheelInAFullConsole_LeavesTheEnd_WhileEveryFrameAddsALine()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                _console.Print($"frame {i}");
+                DrawFrame();
+                TurnWheelUp();
+            }
+
+            Draw();
+
             Assert.That(Scroll, Is.LessThan(GetEnd()));
         }
 
