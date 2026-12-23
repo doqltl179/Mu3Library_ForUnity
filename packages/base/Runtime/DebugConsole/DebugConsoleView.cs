@@ -34,10 +34,14 @@ namespace Mu3Library.DebugConsole
         private string _input = string.Empty;
         private Vector2 _scroll;
         private bool _scrollToEnd;
+        private bool _hasReplacedLine;
+        // The scroll position from which the newest line drawn last is wholly in view.
+        private float _endScroll;
         private bool _focusInput;
         private bool _moveCursorToEnd;
         private int _historyIndex = -1;
         private int _lineCount;
+        private ConsoleLine _newestLine;
         private GUIStyle _lineStyle;
 
         public IDebugConsoleManager Console => _console;
@@ -224,6 +228,8 @@ namespace Mu3Library.DebugConsole
             }
 
             _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.ExpandHeight(true));
+            bool isRepaint = current.type == EventType.Repaint;
+            float linesBottom = 0f;
             Color previousColor = GUI.contentColor;
             foreach (int index in _drawn)
             {
@@ -235,11 +241,23 @@ namespace Mu3Library.DebugConsole
                 ConsoleLine line = lines[index];
                 GUI.contentColor = GetColor(line.Kind);
                 GUILayout.Label(line.Text, _lineStyle);
+                if (isRepaint)
+                {
+                    linesBottom = GUILayoutUtility.GetLastRect().yMax;
+                }
             }
 
             GUI.contentColor = previousColor;
             GUILayout.EndScrollView();
-            if (_scrollToEnd && current.type == EventType.Repaint)
+            if (!isRepaint)
+            {
+                return;
+            }
+
+            bool followsLine = _hasReplacedLine && _scroll.y >= _endScroll - 1f;
+            _endScroll = linesBottom - GUILayoutUtility.GetLastRect().height;
+            _hasReplacedLine = false;
+            if (_scrollToEnd || followsLine)
             {
                 _scroll.y = float.MaxValue;
                 _scrollToEnd = false;
@@ -249,11 +267,20 @@ namespace Mu3Library.DebugConsole
         // The newest shown lines, at most MaxDrawnLines, since IMGUI lays out every label on every event.
         private void PickLines(IReadOnlyList<ConsoleLine> lines)
         {
+            ConsoleLine newest = lines.Count > 0 ? lines[lines.Count - 1] : default;
             if (lines.Count != _lineCount)
             {
-                _lineCount = lines.Count;
                 _scrollToEnd = true;
             }
+            else if (newest.Time != _newestLine.Time || newest.Text != _newestLine.Text)
+            {
+                // A full console drops a line for each one it adds, so the count stays. DrawLines then
+                // follows the new line only from the end, and leaves a view scrolled up where it is.
+                _hasReplacedLine = true;
+            }
+
+            _lineCount = lines.Count;
+            _newestLine = newest;
 
             _drawn.Clear();
             for (int i = lines.Count - 1; i >= 0 && _drawn.Count < MaxDrawnLines; i--)
@@ -303,6 +330,7 @@ namespace Mu3Library.DebugConsole
             if (!string.IsNullOrWhiteSpace(line))
             {
                 _console.Execute(line);
+                _scrollToEnd = true;
             }
         }
 
