@@ -40,10 +40,45 @@ namespace Mu3Library.Editor.Window.Drawer
 
         private Vector2 _customCharScrollPos;
 
-        // Result state — List preserves encounter order; HashSet provides O(1) dedup
-        private readonly Dictionary<string, List<char>> _collectedCharOrders = new();
+        // Result state
+        private readonly Dictionary<string, CharacterSet> _collectedCharacters = new();
         private bool _hasResult = false;
         private bool _isDataLoaded = false;
+
+        /// <summary>
+        /// The characters of the texts added to it, each once, in the order they first appear.
+        /// <br/> A character beyond U+FFFF, such as an emoji or a rare Han character, takes two chars of a string,
+        /// <br/> a surrogate pair. It is kept whole and counts as one, since many share one half of their pair.
+        /// </summary>
+        internal sealed class CharacterSet
+        {
+            private readonly HashSet<int> _codePoints = new();
+            private readonly StringBuilder _characters = new();
+
+            public int Count => _codePoints.Count;
+
+            public void Add(string text)
+            {
+                if (string.IsNullOrEmpty(text))
+                {
+                    return;
+                }
+
+                int length;
+                for (int index = 0; index < text.Length; index += length)
+                {
+                    bool isPair = char.IsSurrogatePair(text, index);
+                    length = isPair ? 2 : 1;
+
+                    if (_codePoints.Add(isPair ? char.ConvertToUtf32(text, index) : text[index]))
+                    {
+                        _characters.Append(text, index, length);
+                    }
+                }
+            }
+
+            public override string ToString() => _characters.ToString();
+        }
 
 
 
@@ -89,7 +124,7 @@ namespace Mu3Library.Editor.Window.Drawer
 
                 DrawCollectButton();
 
-                if (_hasResult && _collectedCharOrders.Count > 0)
+                if (_hasResult && _collectedCharacters.Count > 0)
                 {
                     GUILayout.Space(20);
                     DrawResults();
@@ -128,7 +163,7 @@ namespace Mu3Library.Editor.Window.Drawer
 
             SyncSetsFromLists();
 
-            _collectedCharOrders.Clear();
+            _collectedCharacters.Clear();
             _hasResult = false;
             _isDataLoaded = true;
         }
@@ -290,9 +325,12 @@ namespace Mu3Library.Editor.Window.Drawer
 
             EditorGUILayout.EndScrollView();
 
+            CharacterSet customCharacters = new();
+            customCharacters.Add(_customCharacters);
+
             EditorGUILayout.BeginHorizontal();
             EditorGUILayout.LabelField(
-                $"{new HashSet<char>(_customCharacters ?? string.Empty).Count} unique custom chars",
+                $"{customCharacters.Count} unique custom chars",
                 EditorStyles.miniLabel);
             if (GUILayout.Button("Clear", GUILayout.Width(50), GUILayout.Height(18)))
             {
@@ -404,7 +442,7 @@ namespace Mu3Library.Editor.Window.Drawer
         {
             DrawHeader2("[ Results ]");
 
-            foreach (KeyValuePair<string, List<char>> kvp in _collectedCharOrders)
+            foreach (KeyValuePair<string, CharacterSet> kvp in _collectedCharacters)
             {
                 EditorGUILayout.BeginHorizontal();
 
@@ -418,7 +456,7 @@ namespace Mu3Library.Editor.Window.Drawer
 
         private void CollectAndSave()
         {
-            _collectedCharOrders.Clear();
+            _collectedCharacters.Clear();
             _hasResult = false;
 
             List<StringTableCollection> targetTables = _allTablesSelected
@@ -429,60 +467,39 @@ namespace Mu3Library.Editor.Window.Drawer
                 ? _locales
                 : _locales.Where(l => _selectedLocaleCodeSet.Contains(l.Identifier.Code));
 
-            // Per-collection dedup sets — local to this call only
-            Dictionary<string, HashSet<char>> charSeen = new();
-
             foreach (Locale locale in targetLocales)
             {
-                string localeCode = locale.Identifier.Code;
-                if (!_collectedCharOrders.ContainsKey(localeCode))
-                {
-                    _collectedCharOrders[localeCode] = new List<char>();
-                    charSeen[localeCode] = new HashSet<char>();
-                }
-
-                List<char> ordered = _collectedCharOrders[localeCode];
-                HashSet<char> seen = charSeen[localeCode];
-
-                // Merge custom characters first so they appear before table-derived chars
-                if (!string.IsNullOrEmpty(_customCharacters))
-                {
-                    foreach (char c in _customCharacters)
-                    {
-                        if (seen.Add(c))
-                        {
-                            ordered.Add(c);
-                        }
-                    }
-                }
-
-                foreach (StringTableCollection collection in targetTables)
-                {
-                    StringTable table = collection.GetTable(locale.Identifier) as StringTable;
-                    if (table == null)
-                    {
-                        continue;
-                    }
-
-                    foreach (StringTableEntry entry in table.Values)
-                    {
-                        if (string.IsNullOrEmpty(entry.LocalizedValue))
-                        {
-                            continue;
-                        }
-
-                        foreach (char c in entry.LocalizedValue)
-                        {
-                            if (seen.Add(c))
-                            {
-                                ordered.Add(c);
-                            }
-                        }
-                    }
-                }
+                _collectedCharacters[locale.Identifier.Code] = CollectCharacters(
+                    _customCharacters,
+                    targetTables.Select(collection => collection.GetTable(locale.Identifier) as StringTable));
             }
 
             SaveFiles();
+        }
+
+        /// <summary>
+        /// The characters of one locale's output: the custom ones first, then those of its tables. A table the
+        /// <br/> locale does not have is null.
+        /// </summary>
+        internal static CharacterSet CollectCharacters(string customCharacters, IEnumerable<StringTable> tables)
+        {
+            CharacterSet characters = new();
+            characters.Add(customCharacters);
+
+            foreach (StringTable table in tables)
+            {
+                if (table == null)
+                {
+                    continue;
+                }
+
+                foreach (StringTableEntry entry in table.Values)
+                {
+                    characters.Add(entry.LocalizedValue);
+                }
+            }
+
+            return characters;
         }
 
         private void SaveFiles()
@@ -493,17 +510,15 @@ namespace Mu3Library.Editor.Window.Drawer
                 Directory.CreateDirectory(absoluteOutputPath);
 
                 int savedCount = 0;
-                foreach (KeyValuePair<string, List<char>> kvp in _collectedCharOrders)
+                foreach (KeyValuePair<string, CharacterSet> kvp in _collectedCharacters)
                 {
                     if (kvp.Value.Count == 0)
                     {
                         continue;
                     }
 
-                    string content = new string(kvp.Value.ToArray());
-
                     string filePath = Path.Combine(absoluteOutputPath, $"{_fileName}_{kvp.Key}.txt");
-                    File.WriteAllText(filePath, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                    File.WriteAllText(filePath, kvp.Value.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
                     savedCount++;
                 }
 
