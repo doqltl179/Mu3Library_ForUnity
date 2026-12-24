@@ -59,6 +59,7 @@
     "com.github.doqltl179.mu3library.di",
     "com.github.doqltl179.mu3library.inputsystem",
     "com.github.doqltl179.mu3library.localization",
+    "com.github.doqltl179.mu3library.notifications",
     "com.github.doqltl179.mu3library.steam"
   ]
 }

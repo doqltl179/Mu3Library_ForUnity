@@ -123,7 +123,7 @@ unity = ["packages/**/*.cs", "**/*.asmdef", "**/*.asmref", "**/*.unity", "**/*.p
 unity-upm = ["packages/**/package.json", "packages/**/CHANGELOG.md", "packages/**/*.asmdef", "packages/**/Samples~/**", "packages/**/Documentation~/**"]
 
 [bindings.game-runtime-engineer]
-paths = ["packages/base/Runtime/**", "packages/base/Tests/**", "packages/notifications/Runtime/**", "packages/inputsystem/Runtime/**", "packages/inputsystem/Tests/**", "packages/localization/Runtime/**", "packages/localization/Tests/**", "packages/addressables/Runtime/**", "packages/addressables/Tests/**", "packages/di/Runtime/**", "packages/di/Tests/**", "packages/steam/Runtime/**", "packages/steam/Tests/**", "packages/game/watermelon/Runtime/**", "packages/game/watermelon/Tests/**"]
+paths = ["packages/base/Runtime/**", "packages/base/Tests/**", "packages/notifications/Runtime/**", "packages/notifications/Tests/**", "packages/inputsystem/Runtime/**", "packages/inputsystem/Tests/**", "packages/localization/Runtime/**", "packages/localization/Tests/**", "packages/addressables/Runtime/**", "packages/addressables/Tests/**", "packages/di/Runtime/**", "packages/di/Tests/**", "packages/steam/Runtime/**", "packages/steam/Tests/**", "packages/game/watermelon/Runtime/**", "packages/game/watermelon/Tests/**"]
 stacks = ["csharp", "unity", "unity-upm"]
 commands = ["build", "test", "test_playmode"]
 notes = "Runtime of reusable UPM packages shipped into other projects, not one game. This project keeps realtime-engineer off: Base's Multiplayer module and the Steam package's backend, lobbies, transport, and session flow included, route here. Compile targets and tests: .ai/project/wiki/unity-verification.md."

@@ -58,7 +58,7 @@ Mu3Library is a set of reusable Unity UPM packages that external projects instal
 |---|---|
 | `packages/<name>/Runtime/` | Package runtime, one folder per feature with the assets it needs, such as URP's `ScreenEffect/`, which holds the screen-effect shaders and the `Resources/` asset that keeps them in player builds |
 | `packages/<name>/Editor/` | Editor tooling (Addressables, Base, DI, Input System, Localization) |
-| `packages/<name>/Tests/` | EditMode tests in `Tests/Editor/` (each package that has tests) and PlayMode tests in `Tests/Runtime/` (Base and DI) |
+| `packages/<name>/Tests/` | EditMode tests in `Tests/Editor/` (each package that has tests) and PlayMode tests in `Tests/Runtime/` (Base, DI, and Notifications) |
 | `tools/unity-projects/` | Project configs, from which the tools generate the Unity projects in the work folder |
 | `tools/`, `compile-unity.sh`, `test-unity.sh` | Repository support tooling, cataloged in [tools/README.md](../../../tools/README.md) |
 | `docs/readme/`, `docs/changelog/` | Localized README and CHANGELOG |
