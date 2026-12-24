@@ -372,7 +372,12 @@ _sceneLoaderEventBus.OnSceneLoadFailed += info =>
 
 await _sceneLoader.LoadSingleSceneAsync("Main");
 await _sceneLoader.LoadSingleSceneWithAddressablesAsync("Sample_Addressables");
+
+// Restart the level: load the current scene again.
+await _sceneLoader.ReloadSingleSceneAsync();
 ```
+
+A load of the scene that is already the current one, by its name or by the Addressables key it was loaded with, leaves it as it is: nothing is loaded, no event follows, and the awaited form returns `true` at once. Use `ReloadSingleScene` or `ReloadSingleSceneAsync` to restart a level. They load the current scene again in the way it was loaded, by its name or its Addressables key, and raise the events of any single scene load, so a loading screen that waits for `OnSingleSceneLoaded` closes. The awaited form returns `true` once the scene came again, and `false` when the command was rejected or an Addressables load failed. As with any single scene load, additive scenes are unloaded, and the command is rejected as `Busy` while another scene is loading, preloaded, or unloading. The current scene is the one `CurrentSceneName` gives. The scene that was open when the loader was created, usually the first one of the game, is loaded by its name, so it has to be in the build.
 
 A handler of any of these events may give the next command, such as the next load once a scene is loaded, or the activation once it is preloaded. The command takes effect at once, and its events follow once every subscriber heard the current one, so all of them hear the events in the order they happened; only `OnSceneCommandRejected`, the answer to a command, comes within the call.
 

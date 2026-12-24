@@ -302,6 +302,22 @@ namespace Mu3Library.Tests
             yield return RunUntilLoaded(SceneB, isAdditive: false);
         }
 
+        [UnityTest]
+        public IEnumerator ReloadSingleSceneAsync_CurrentScene_EndsOnceTheSceneCameAgain()
+        {
+            Load(SceneA, isAdditive: false, autoActivate: true);
+            yield return RunUntilLoaded(SceneA, isAdditive: false);
+            GameObject leftOver = new("Left over");
+
+            UniTask<bool> task = _loader.ReloadSingleSceneAsync();
+            Assert.IsFalse(task.Status.IsCompleted(), "The scene that still stands is not the answer.");
+            yield return RunUntil(() => task.Status.IsCompleted(), "the awaited reload ended");
+
+            Assert.IsTrue(task.GetAwaiter().GetResult());
+            Assert.IsTrue(leftOver == null, "The scene came again.");
+            Assert.IsEmpty(_rejections);
+        }
+
 #if MU3LIBRARY_ADDRESSABLES_SUPPORT
         [UnityTest]
         public IEnumerator AwaitedLoadWithAddressables_RightAfterAPreload_IsRejectedUntilTheActivation()
@@ -330,6 +346,43 @@ namespace Mu3Library.Tests
                 Addressables.RemoveResourceLocator(locator);
             }
         }
+
+        [UnityTest]
+        public IEnumerator ReloadSingleSceneAsync_AddressablesLoadFails_ReturnsFalseAndLeavesTheScene()
+        {
+            yield return InitializeAddressables();
+            ResourceLocationMap locator = AddSceneLocator();
+            try
+            {
+                _loader.LoadSingleSceneWithAddressables(SceneA);
+                yield return RunUntilLoaded(SceneA, isAdditive: false);
+            }
+            finally
+            {
+                Addressables.RemoveResourceLocator(locator);
+            }
+
+            GameObject leftOver = new("Left over");
+            List<SceneLoadFailedInfo> failures = new();
+            _loader.OnSceneLoadFailed += failures.Add;
+            LogAssert.ignoreFailingMessages = true;
+            try
+            {
+                UniTask<bool> task = _loader.ReloadSingleSceneAsync();
+                yield return RunUntil(() => task.Status.IsCompleted(), "the awaited reload ended");
+
+                Assert.IsFalse(task.GetAwaiter().GetResult());
+            }
+            finally
+            {
+                LogAssert.ignoreFailingMessages = false;
+            }
+
+            Assert.AreEqual(1, failures.Count);
+            Assert.AreEqual(SceneA, failures[0].Target);
+            Assert.IsTrue(leftOver != null, "The scene still stands.");
+            Assert.AreEqual(ScenePhase.Loaded, PhaseOf(SceneA, isAdditive: false));
+        }
 #endif
 
         private UniTask<bool> RunAsync(SceneCommandType command, string scene) => command switch
@@ -349,16 +402,19 @@ namespace Mu3Library.Tests
         }
 
         /// <summary>
-        /// Makes both scenes addressable under their names. Addressables loads a scene that is in no
-        /// <br/> bundle by its asset path in the editor.
+        /// Makes both scenes addressable under their names and, as Addressables does by default, under
+        /// <br/> their asset paths. Addressables loads a scene that is in no bundle by its asset path in the
+        /// <br/> editor.
         /// </summary>
         private static ResourceLocationMap AddSceneLocator()
         {
             ResourceLocationMap locator = new(nameof(SceneLoaderTests));
             foreach (string scene in new[] { SceneA, SceneB })
             {
-                locator.Add(scene, new ResourceLocationBase(
-                    scene, PathOf(scene), typeof(SceneProvider).FullName, typeof(SceneInstance)));
+                ResourceLocationBase location = new(
+                    scene, PathOf(scene), typeof(SceneProvider).FullName, typeof(SceneInstance));
+                locator.Add(scene, location);
+                locator.Add(PathOf(scene), location);
             }
 
             Addressables.AddResourceLocator(locator);
@@ -402,7 +458,91 @@ namespace Mu3Library.Tests
                 Addressables.RemoveResourceLocator(locator);
             }
         }
+
+        [UnityTest]
+        public IEnumerator ReloadSingleScene_LoadedWithAddressables_LoadsItsKeyAgain()
+        {
+            yield return InitializeAddressables();
+            ResourceLocationMap locator = AddSceneLocator();
+            string key = PathOf(SceneA);
+            try
+            {
+                _loader.LoadSingleSceneWithAddressables(key);
+                yield return RunUntilLoaded(SceneA, isAdditive: false);
+                GameObject leftOver = new("Left over");
+                List<SceneLifecycleInfo> reports = new();
+                _loader.OnSingleSceneLifecycle += reports.Add;
+
+                _loader.ReloadSingleScene();
+                yield return RunUntilLoaded(SceneA, isAdditive: false);
+
+                Assert.IsTrue(leftOver == null, "The scene came again.");
+                Assert.IsTrue(reports.TrueForAll(info => info.IsAddressables && info.Target == key));
+                Assert.AreEqual(ScenePhase.Loaded, reports[^1].Phase);
+                Assert.IsEmpty(_rejections);
+            }
+            finally
+            {
+                Addressables.RemoveResourceLocator(locator);
+            }
+        }
 #endif
+
+        [UnityTest]
+        public IEnumerator LoadSingleScene_CurrentScene_LeavesItWithoutAnEvent()
+        {
+            Load(SceneA, isAdditive: false, autoActivate: true);
+            yield return RunUntilLoaded(SceneA, isAdditive: false);
+            List<(string Scene, ScenePhase Phase)> phases = RecordPhases(isAdditive: false);
+
+            _loader.LoadSingleScene(SceneA);
+            Load(SceneA, isAdditive: false, autoActivate: true);
+
+            Assert.IsFalse(_loader.IsLoading);
+            Assert.IsEmpty(phases);
+            Assert.IsEmpty(_rejections);
+        }
+
+        [UnityTest]
+        public IEnumerator ReloadSingleScene_CurrentScene_LoadsItOnceWithTheEventsOfALoad()
+        {
+            Load(SceneA, isAdditive: false, autoActivate: true);
+            yield return RunUntilLoaded(SceneA, isAdditive: false);
+            GameObject leftOver = new("Left over");
+            List<(string Scene, ScenePhase Phase)> phases = RecordPhases(isAdditive: false);
+            List<string> names = new();
+            _loader.OnSingleSceneLoadStarted += scene => names.Add($"start {scene}");
+            _loader.OnSingleSceneLoaded += scene => names.Add($"end {scene}");
+            _loader.OnSingleSceneChanged += (previous, current) => names.Add($"{previous} to {current}");
+
+            // Twice, as a restart button does that is pressed again while the scene loads.
+            _loader.ReloadSingleScene();
+            _loader.ReloadSingleScene();
+            Assert.IsTrue(_loader.IsLoading);
+            yield return RunUntilLoaded(SceneA, isAdditive: false);
+
+            Assert.IsTrue(leftOver == null, "The scene came again.");
+            Assert.AreEqual(SceneA, _loader.CurrentSceneName);
+            CollectionAssert.AreEqual(Array.ConvertAll(LoadPhases, phase => (SceneA, phase)), phases);
+            CollectionAssert.AreEqual(new[] { $"start {SceneA}", $"end {SceneA}", $"{SceneA} to {SceneA}" }, names);
+            Assert.IsEmpty(_rejections);
+        }
+
+        [UnityTest]
+        public IEnumerator ReloadSingleScene_WhileAnotherSceneLoads_IsRejectedAsBusy()
+        {
+            Load(SceneA, isAdditive: false, autoActivate: true);
+            yield return RunUntilLoaded(SceneA, isAdditive: false);
+
+            Load(SceneB, isAdditive: false, autoActivate: true);
+            _loader.ReloadSingleScene();
+
+            Assert.AreEqual(1, _rejections.Count);
+            Assert.AreEqual(SceneA, _rejections[0].Target);
+            Assert.AreEqual(SceneCommandType.ReloadSingle, _rejections[0].CommandType);
+            Assert.AreEqual(SceneCommandRejectReason.Busy, _rejections[0].Reason);
+            yield return RunUntilLoaded(SceneB, isAdditive: false);
+        }
 
         [UnityTest]
         public IEnumerator LoadAdditiveScene_WhileAnotherLoadRuns_LoadsBoth()

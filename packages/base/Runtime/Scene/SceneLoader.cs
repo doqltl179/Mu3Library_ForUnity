@@ -44,6 +44,10 @@ namespace Mu3Library.Scene
         private string _currentSingleSceneStatusName = "";
         public string CurrentSceneName => _currentSceneName;
 
+        // The load that brought the current single scene, which a reload repeats, or null while the
+        // scene is the one the loader started in.
+        private SceneOperation _currentSingleSceneLoad = null;
+
         private readonly HashSet<string> _currentAdditiveScenes = new();
 
         private int _nextQueueOrder = 0;
@@ -173,6 +177,11 @@ namespace Mu3Library.Scene
         public void LoadSingleScene(string sceneName)
         {
             TryPreloadSingleScene(sceneName, autoActivate: true);
+        }
+
+        public void ReloadSingleScene()
+        {
+            TryReloadSingleScene();
         }
 
         public void PreloadAdditiveScene(string sceneName)
@@ -337,6 +346,12 @@ namespace Mu3Library.Scene
                 return RejectSceneCommand(sceneName, commandType, SceneCommandRejectReason.SceneNotFound);
             }
 
+            StartSingleSceneLoad(sceneName, autoActivate);
+            return true;
+        }
+
+        private void StartSingleSceneLoad(string sceneName, bool autoActivate)
+        {
             Debug.Log($"Single scene preload start. sceneName: {sceneName}");
 
             AsyncOperation ao = SceneManager.LoadSceneAsync(sceneName);
@@ -344,6 +359,52 @@ namespace Mu3Library.Scene
 
             _singleSceneOperation = CreateLoadOperation(sceneName, ao, isAdditive: false, autoActivate: autoActivate);
             EmitStatusChanged(_singleSceneOperation, force: true);
+        }
+
+        /// <summary>
+        /// Loads the current single scene again through the backend that loaded it. The commands
+        /// <br/> that load a scene by name, path, or key leave the current one alone.
+        /// </summary>
+        private bool TryReloadSingleScene()
+        {
+            string sceneName = _currentSingleSceneStatusName;
+            if (!ValidateSceneCommand(sceneName, SceneCommandType.ReloadSingle))
+            {
+                return false;
+            }
+
+            SceneCommandGate gate = GuardSingleScenePreload(sceneName, SceneCommandType.ReloadSingle, autoActivate: true);
+            if (gate.IsSettled)
+            {
+                return gate.Result;
+            }
+
+#if MU3LIBRARY_ADDRESSABLES_SUPPORT
+            if (_currentSingleSceneLoad != null && _currentSingleSceneLoad.IsAddressables)
+            {
+                StartSingleSceneLoadWithAddressables(sceneName, autoActivate: true);
+                return true;
+            }
+#endif
+
+#if UNITY_EDITOR
+            if (_currentSingleSceneLoad != null && _currentSingleSceneLoad.AssetPath != null)
+            {
+                StartSingleSceneLoadWithAssetPath(
+                    sceneName,
+                    _currentSingleSceneLoad.AssetPath,
+                    _currentSingleSceneLoad.PhysicsMode,
+                    autoActivate: true);
+                return true;
+            }
+#endif
+
+            if (!IsSceneInBuild(sceneName))
+            {
+                return RejectSceneCommand(sceneName, SceneCommandType.ReloadSingle, SceneCommandRejectReason.SceneNotFound);
+            }
+
+            StartSingleSceneLoad(sceneName, autoActivate: true);
             return true;
         }
 
@@ -900,6 +961,7 @@ namespace Mu3Library.Scene
 
             _currentSceneName = loadedSceneName;
             _currentSingleSceneStatusName = operation.SceneName;
+            _currentSingleSceneLoad = operation;
             _currentAdditiveScenes.Clear();
 
             // The command is over before it is reported, so a handler may give the next one.

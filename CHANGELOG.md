@@ -15,6 +15,9 @@ This changelog tracks package release changes only. Repository development workf
 
 ## [Unreleased]
 
+### Added
+- Base: `ISceneLoader.ReloadSingleScene()` and `ReloadSingleSceneAsync()` load the current scene again, for example to restart a level (#642). `LoadSingleScene` with the name of the current scene loads nothing and raises no event, as before, so a loading screen that waits for `OnSingleSceneLoaded` stays open; the documentation now says so. A reload loads the scene in the way it was loaded, by its name or its Addressables key, and raises the events of a single scene load; a rejected one gives the new `SceneCommandType.ReloadSingle`. A class that implements `ISceneLoader` itself still compiles: until it defines the methods, they throw `NotSupportedException`.
+
 ### Fixed
 - Watermelon Game: the board picture stays on the walls and the touch area (#633). With a `BoardArea.Pivot` other than the center, the walls moved and the picture stayed in the center; `BoardArea.Fit(...)` now places the picture at the pivot too. After the screen was rotated or resized, `Prepare()` and a `BoardArea` that was enabled again laid out only the walls and the touch area for the new screen, and the picture kept its old size until `Fit()` or `SetBoardConfig` was called; both now fit the picture as well, also one that was placed by hand and never fitted. With the default pivot on a screen that does not change, a fitted board stays as it was.
 - Addressables, Localization: the package READMEs and the documentation comments say that `OnInitialized`, the callback of `Initialize`, and the end of an awaited `InitializeAsync` also come after an initialization that failed (#641). The READMEs said the callback runs once the package has initialized, so code that loads an asset or reads a string in it could miss the failure. Read `IsInitialized` there, or call `InitializeWithResult`. The code is unchanged.

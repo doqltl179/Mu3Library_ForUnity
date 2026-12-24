@@ -34,6 +34,17 @@ namespace Mu3Library.Scene
                 findOperation: FindSingleSceneOperation);
         }
 
+        public UniTask<bool> ReloadSingleSceneAsync()
+        {
+            // The scene stands before and after a reload that fails, so only the load itself tells
+            // whether the scene came again.
+            return RunSceneCommandAsync(
+                _currentSingleSceneStatusName,
+                startCommand: _ => TryReloadSingleScene(),
+                isCompleted: _ => false,
+                findOperation: FindSingleSceneOperation);
+        }
+
         public UniTask<bool> PreloadAdditiveSceneAsync(string sceneName)
         {
             return RunSceneCommandAsync(
