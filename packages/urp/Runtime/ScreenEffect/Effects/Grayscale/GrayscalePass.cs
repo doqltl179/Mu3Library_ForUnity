@@ -1,8 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.RenderGraphModule;
-using UnityEngine.Rendering.RenderGraphModule.Util;
-using UnityEngine.Rendering.Universal;
 
 namespace Mu3Library.URP.ScreenEffect.Effects.Grayscale
 {
@@ -30,26 +28,9 @@ namespace Mu3Library.URP.ScreenEffect.Effects.Grayscale
                 return;
             }
 
-            var resourceData = frameData.Get<UniversalResourceData>();
-            if (resourceData.isActiveTargetBackBuffer)
-            {
-                return;
-            }
-
-            TextureHandle source = resourceData.activeColorTexture;
-
-            var destinationDesc = renderGraph.GetTextureDesc(source);
-            destinationDesc.name = "GrayscaleTempTexture";
-            destinationDesc.clearBuffer = false;
-
-            TextureHandle destination = renderGraph.CreateTexture(destinationDesc);
-
             _material.SetFloat(WeightId, _weight.value);
 
-            RenderGraphUtils.BlitMaterialParameters para = new(source, destination, _material, 0);
-            renderGraph.AddBlitPass(para, passName: "Grayscale");
-
-            resourceData.cameraColor = destination;
+            BlitCameraColor(renderGraph, frameData, "Grayscale");
         }
 
         public void SetWeight(float weight) => _weight.value = weight;

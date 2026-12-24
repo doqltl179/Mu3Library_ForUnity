@@ -1,8 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.RenderGraphModule;
-using UnityEngine.Rendering.RenderGraphModule.Util;
-using UnityEngine.Rendering.Universal;
 
 namespace Mu3Library.URP.ScreenEffect.Effects.Shake
 {
@@ -46,20 +44,6 @@ namespace Mu3Library.URP.ScreenEffect.Effects.Shake
                 return;
             }
 
-            var resourceData = frameData.Get<UniversalResourceData>();
-            if (resourceData.isActiveTargetBackBuffer)
-            {
-                return;
-            }
-
-            TextureHandle source = resourceData.activeColorTexture;
-
-            var destinationDesc = renderGraph.GetTextureDesc(source);
-            destinationDesc.name = "ShakeTempTexture";
-            destinationDesc.clearBuffer = false;
-
-            TextureHandle destination = renderGraph.CreateTexture(destinationDesc);
-
             float elapsedTime = Time.time;
 
             _material.SetFloat(WeightId, _weight.value);
@@ -68,10 +52,7 @@ namespace Mu3Library.URP.ScreenEffect.Effects.Shake
             _material.SetFloat(ElapsedTimeId, elapsedTime);
             _material.SetFloat(PhaseOffsetId, _phaseOffset);
 
-            RenderGraphUtils.BlitMaterialParameters para = new(source, destination, _material, 0);
-            renderGraph.AddBlitPass(para, passName: "Shake");
-
-            resourceData.cameraColor = destination;
+            BlitCameraColor(renderGraph, frameData, "Shake");
         }
 
         public void SetWeight(float weight) => _weight.value = weight;
