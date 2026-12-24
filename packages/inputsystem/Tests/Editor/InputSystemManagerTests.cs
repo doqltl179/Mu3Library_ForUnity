@@ -3,6 +3,7 @@ using Mu3Library.IS;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 
 namespace Mu3Library.Tests
@@ -15,6 +16,8 @@ namespace Mu3Library.Tests
         private InputActionAsset _asset;
         private InputAction _jump;
         private InputAction _move;
+        private Keyboard _keyboard;
+        private Gamepad _gamepad;
 
         [SetUp]
         public void SetUp()
@@ -31,6 +34,9 @@ namespace Mu3Library.Tests
                 .With("Down", "<Keyboard>/s")
                 .With("Left", "<Keyboard>/a")
                 .With("Right", "<Keyboard>/d");
+
+            _keyboard = InputSystem.AddDevice<Keyboard>();
+            _gamepad = InputSystem.AddDevice<Gamepad>();
         }
 
         [TearDown]
@@ -40,6 +46,9 @@ namespace Mu3Library.Tests
 
             _asset.Disable();
             Object.DestroyImmediate(_asset);
+
+            InputSystem.RemoveDevice(_keyboard);
+            InputSystem.RemoveDevice(_gamepad);
         }
 
         [Test]
@@ -109,6 +118,74 @@ namespace Mu3Library.Tests
         }
 
         [Test]
+        public void StartInteractiveRebind_IsCanceledByEveryControlGivenForIt(
+            [Values] bool byKeyboard, [Values] bool byTheFirst, [Values] bool forKeyboardOnly)
+        {
+            _manager.AddInputActionAsset(_asset, AssetId, enable: true);
+            InputControl pressed = byKeyboard ? _keyboard.escapeKey : _gamepad.startButton;
+            InputControl other = byKeyboard ? _gamepad.startButton : _keyboard.escapeKey;
+            int canceled = 0;
+
+            _manager.StartInteractiveRebind(
+                _jump,
+                0,
+                targetDeviceTypes: forKeyboardOnly ? new[] { typeof(Keyboard) } : null,
+                cancellingThroughControls: byTheFirst ? new[] { pressed, other } : new[] { other, pressed },
+                onCancel: () => canceled++);
+            if (byKeyboard)
+            {
+                Press(Key.Escape);
+            }
+            else
+            {
+                InputSystem.QueueStateEvent(_gamepad, new GamepadState(GamepadButton.Start));
+                InputSystem.Update();
+            }
+
+            Assert.AreEqual(1, canceled);
+            Assert.IsNull(_jump.bindings[0].overridePath, "The control that canceled is not bound.");
+            Assert.IsTrue(_jump.enabled);
+        }
+
+        [Test]
+        public void StartInteractiveRebind_WithSeveralCancelControls_BindsAnotherKey()
+        {
+            _manager.AddInputActionAsset(_asset, AssetId, enable: true);
+            int canceled = 0;
+
+            InputActionRebindingExtensions.RebindingOperation rebind = _manager.StartInteractiveRebind(
+                _jump,
+                0,
+                cancellingThroughControls: new InputControl[] { _keyboard.escapeKey, _gamepad.startButton },
+                onCancel: () => canceled++);
+            Press(Key.J);
+            rebind.Complete();
+            bool handled = Press(Key.Escape);
+
+            Assert.AreEqual("<Keyboard>/j", _jump.bindings[0].overridePath);
+            Assert.Zero(canceled, "The rebind was over before the cancel control was pressed.");
+            Assert.IsFalse(handled, "The press is left to the game's actions again.");
+        }
+
+        [Test]
+        public void StartInteractiveRebind_DisposedWhileItRuns_LeavesTheCancelControlsAlone()
+        {
+            _manager.AddInputActionAsset(_asset, AssetId, enable: true);
+            int canceled = 0;
+
+            InputActionRebindingExtensions.RebindingOperation rebind = _manager.StartInteractiveRebind(
+                _jump,
+                0,
+                cancellingThroughControls: new InputControl[] { _keyboard.escapeKey, _gamepad.startButton },
+                onCancel: () => canceled++);
+            rebind.Dispose();
+            bool handled = Press(Key.Escape);
+
+            Assert.Zero(canceled);
+            Assert.IsFalse(handled, "The press is left to the game's actions again.");
+        }
+
+        [Test]
         public void Dispose_DisablesAnAssetFromOutsideAndKeepsIt()
         {
             _manager.AddInputActionAsset(_asset, AssetId, enable: true);
@@ -118,6 +195,20 @@ namespace Mu3Library.Tests
 
             Assert.IsFalse(_asset.enabled, "An asset leaving the manager stops firing, as one replaced under its id does.");
             Assert.IsTrue(_asset != null, "An asset from outside belongs to its caller and is not destroyed.");
+        }
+
+        /// <summary>
+        /// Presses the key and returns whether a listener marked the press as handled, which keeps it from actions.
+        /// </summary>
+        private bool Press(Key key)
+        {
+            bool handled = false;
+            System.Action<InputEventPtr, InputDevice> record = (eventPtr, device) => handled |= eventPtr.handled;
+            InputSystem.onEvent += record;
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState(key));
+            InputSystem.Update();
+            InputSystem.onEvent -= record;
+            return handled;
         }
     }
 }

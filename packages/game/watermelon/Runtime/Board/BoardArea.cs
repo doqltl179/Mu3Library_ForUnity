@@ -73,6 +73,11 @@ namespace Mu3Library.Game.WatermelonGame.Board
         public bool IsDragging => _inputRelay.IsDragging;
 
         /// <summary>
+        /// The screen position the running drag was last reported at, only meaningful while <see cref="IsDragging"/> is true.
+        /// </summary>
+        internal Vector2 DragPosition => _inputRelay.DragPosition;
+
+        /// <summary>
         /// The floor an item can rest on.
         /// <br/> The left and right walls are not exposed on purpose, they cannot hold an item up.
         /// </summary>

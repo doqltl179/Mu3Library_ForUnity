@@ -127,8 +127,6 @@ namespace Mu3Library.UI.MVP
             _manager = manager;
         }
 
-        internal void Overwrite(View view) => view.OverwriteInto(_canvas);
-
         public void Overwrite(Canvas source)
         {
             if (source == null || _canvas == null)

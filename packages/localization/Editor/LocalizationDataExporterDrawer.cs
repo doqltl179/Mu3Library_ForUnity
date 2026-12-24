@@ -92,11 +92,15 @@ namespace Mu3Library.Editor.Window.Drawer
 
         private void RefreshData()
         {
-            _tableCollections = LocalizationEditorSettings
-                .GetStringTableCollections()
-                .OfType<StringTableCollection>()
-                .ToList();
-            _locales = LocalizationEditorSettings.GetLocales()?.ToList() ?? new List<Locale>();
+            SetData(
+                LocalizationEditorSettings.GetStringTableCollections().OfType<StringTableCollection>().ToList(),
+                LocalizationEditorSettings.GetLocales()?.ToList() ?? new List<Locale>());
+        }
+
+        internal void SetData(List<StringTableCollection> tableCollections, List<Locale> locales)
+        {
+            _tableCollections = tableCollections;
+            _locales = locales;
             _isDataLoaded = true;
         }
 
@@ -193,32 +197,41 @@ namespace Mu3Library.Editor.Window.Drawer
                 return;
             }
 
+            foreach (KeyValuePair<string, string> script in BuildScripts())
+                WriteGeneratedScript(systemPath, script.Key, script.Value);
+            AssetDatabase.Refresh();
+            Debug.Log($"Localization scripts generated. folder: {systemPath}");
+        }
+
+        /// <summary>
+        /// Builds the scripts to write, each under the name of the class it holds.
+        /// </summary>
+        internal List<KeyValuePair<string, string>> BuildScripts()
+        {
+            var scripts = new List<KeyValuePair<string, string>>();
             string className = GetClassName();
             List<GeneratedLocale> generatedLocales = BuildGeneratedLocales();
             var localesByCode = new Dictionary<string, GeneratedLocale>();
             foreach (GeneratedLocale locale in generatedLocales)
                 localesByCode.Add(locale.Code, locale);
 
-            List<GeneratedTable> generatedTables = BuildGeneratedTables(localesByCode);
+            List<GeneratedTable> generatedTables = BuildGeneratedTables(className, localesByCode);
             string localesClassName = GetPascalCaseIdentifier(className + "Locales");
 
-            WriteGeneratedScript(
-                systemPath,
+            scripts.Add(new KeyValuePair<string, string>(
                 localesClassName,
-                BuildLocalesScriptBody(localesClassName, generatedLocales));
+                BuildLocalesScriptBody(localesClassName, generatedLocales)));
 
             foreach (GeneratedTable table in generatedTables)
             {
                 string tableClassName = GetPascalCaseIdentifier(className + table.Identifier);
-                WriteGeneratedScript(
-                    systemPath,
+                scripts.Add(new KeyValuePair<string, string>(
                     tableClassName,
-                    BuildTableScriptBody(tableClassName, table, localesClassName));
+                    BuildTableScriptBody(tableClassName, table, localesClassName)));
             }
 
-            WriteGeneratedScript(systemPath, className, BuildRootScriptBody(className, generatedTables));
-            AssetDatabase.Refresh();
-            Debug.Log($"Localization scripts generated. folder: {systemPath}");
+            scripts.Add(new KeyValuePair<string, string>(className, BuildRootScriptBody(className, generatedTables)));
+            return scripts;
         }
 
         private void WriteGeneratedScript(string systemPath, string fileName, string body)
@@ -265,11 +278,12 @@ namespace Mu3Library.Editor.Window.Drawer
         }
 
         private List<GeneratedTable> BuildGeneratedTables(
+            string className,
             IReadOnlyDictionary<string, GeneratedLocale> localesByCode)
         {
             var generatedTables = new List<GeneratedTable>();
             var usedTableIdentifiers = new HashSet<string> { "Locales" };
-            var usedRootIdentifiers = new HashSet<string> { "All" };
+            var usedRootIdentifiers = new HashSet<string> { "All", className };
 
             foreach (StringTableCollection collection in _tableCollections)
             {
@@ -277,6 +291,7 @@ namespace Mu3Library.Editor.Window.Drawer
                     continue;
 
                 string tableName = collection.TableCollectionName ?? string.Empty;
+                string tableIdentifier = MakeUniqueIdentifier(tableName, usedTableIdentifiers);
                 var tableLocales = new List<GeneratedLocale>();
                 var usedLocaleCodes = new HashSet<string>();
                 foreach (Locale locale in _locales)
@@ -293,7 +308,8 @@ namespace Mu3Library.Editor.Window.Drawer
                 var generatedEntries = new List<GeneratedEntry>();
                 var usedEntryIdentifiers = new HashSet<string>
                 {
-                    "All", "Entries", "Instance", "Locales", "Name", "TableName"
+                    "All", "Entries", "Instance", "Locales", "Name", "TableName",
+                    GetPascalCaseIdentifier(className + tableIdentifier)
                 };
                 IList<SharedTableData.SharedTableEntry> entries = collection.SharedData?.Entries;
                 if (entries != null)
@@ -310,7 +326,7 @@ namespace Mu3Library.Editor.Window.Drawer
 
                 generatedTables.Add(new GeneratedTable(
                     tableName,
-                    MakeUniqueIdentifier(tableName, usedTableIdentifiers),
+                    tableIdentifier,
                     MakeUniqueIdentifier(tableName, usedRootIdentifiers),
                     tableLocales,
                     generatedEntries));

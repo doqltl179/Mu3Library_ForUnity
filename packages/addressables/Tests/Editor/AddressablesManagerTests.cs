@@ -11,6 +11,7 @@ using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.AddressableAssets.ResourceLocators;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.ResourceManagement.Exceptions;
 using UnityEngine.ResourceManagement.ResourceLocations;
 using UnityEngine.ResourceManagement.ResourceProviders;
 using UnityEngine.TestTools;
@@ -30,6 +31,8 @@ namespace Mu3Library.Tests
         private const string FailedInitializationMessage = "Test initialization failed.";
         private const string ThrowingInitializationMessage = "Test initialization threw.";
         private const string InMemoryLabelKey = "in-memory-label";
+        private const string MissingKey = "no/such/key";
+        private const string FailedLoadMessage = "Test load failed.";
         private static readonly string[] InMemoryLabelAssets = { "first asset", "second asset" };
         private static readonly string[] CallsForInMemoryLabel = { "first asset", "second asset", "list: first asset, second asset" };
 
@@ -167,7 +170,8 @@ namespace Mu3Library.Tests
         /// <summary>
         /// A label whose assets are strings served from memory, since the project's Addressable groups
         /// <br/> hold no entry. While <see cref="IsHoldingLoads"/> is set, a load waits until
-        /// <br/> <see cref="FinishHeldLoads"/>, so a test can join it while it is still in progress.
+        /// <br/> <see cref="FinishHeldLoads"/>, so a test can join it, or fail it, while it is still in
+        /// <br/> progress.
         /// </summary>
         private sealed class InMemoryLabel : ResourceProviderBase
         {
@@ -176,7 +180,7 @@ namespace Mu3Library.Tests
 
             public bool IsHoldingLoads { get; set; }
 
-            public InMemoryLabel(string key, IReadOnlyList<string> assets)
+            public InMemoryLabel(string key, IReadOnlyList<string> assets, Type assetType)
             {
                 // The ResourceManager keeps the provider it found for an id even once the provider is
                 // removed, so each label takes an id of its own.
@@ -184,7 +188,7 @@ namespace Mu3Library.Tests
                 _locator = new ResourceLocationMap(m_ProviderId);
                 foreach (string asset in assets)
                 {
-                    _locator.Add(key, new ResourceLocationBase(asset, asset, m_ProviderId, typeof(string)));
+                    _locator.Add(key, new ResourceLocationBase(asset, asset, m_ProviderId, assetType));
                 }
 
                 Addressables.ResourceManager.ResourceProviders.Add(this);
@@ -202,12 +206,13 @@ namespace Mu3Library.Tests
                 provideHandle.Complete(provideHandle.Location.InternalId, true, null);
             }
 
-            public void FinishHeldLoads()
+            public void FinishHeldLoads(bool isSuccess = true)
             {
                 IsHoldingLoads = false;
                 foreach (ProvideHandle load in _heldLoads)
                 {
-                    load.Complete(load.Location.InternalId, true, null);
+                    load.Complete(isSuccess ? load.Location.InternalId : null, isSuccess,
+                        isSuccess ? null : new OperationException(FailedLoadMessage));
                 }
 
                 _heldLoads.Clear();
@@ -222,11 +227,12 @@ namespace Mu3Library.Tests
 
         /// <summary>
         /// A label of <see cref="InMemoryLabelAssets"/> under <see cref="InMemoryLabelKey"/>, removed with
-        /// <br/> the fixture. Addressables must be initialized first.
+        /// <br/> the fixture. Addressables must be initialized first. A download takes only locations of
+        /// <br/> type <see cref="IAssetBundleResource"/>, so a test of one passes that type.
         /// </summary>
-        private InMemoryLabel CreateInMemoryLabel()
+        private InMemoryLabel CreateInMemoryLabel(Type assetType = null)
         {
-            InMemoryLabel label = new(InMemoryLabelKey, InMemoryLabelAssets);
+            InMemoryLabel label = new(InMemoryLabelKey, InMemoryLabelAssets, assetType ?? typeof(string));
             _inMemoryLabels.Add(label);
             return label;
         }
@@ -822,6 +828,152 @@ namespace Mu3Library.Tests
 
             _manager.ReleaseCachedAsset(InMemoryLabelKey);
             Assert.That(_manager.TryGetCachedAsset(InMemoryLabelKey, out string _), Is.False);
+            yield return RunFrames(SettleFrames);
+            AssertNoHandleErrors();
+        }
+
+        public enum AwaitedLoad
+        {
+            Asset,
+            AssetHandle,
+            Assets,
+            AssetsWithKeys,
+        }
+
+        private UniTask StartLoad(AwaitedLoad load, object key)
+            => load switch
+            {
+                AwaitedLoad.Asset => _manager.LoadAssetAsync<string>(key).AsUniTask(),
+                AwaitedLoad.AssetHandle => _manager.LoadAssetHandleAsync<string>(key).AsUniTask(),
+                AwaitedLoad.Assets => _manager.LoadAssetsAsync<string>(key).AsUniTask(),
+                AwaitedLoad.AssetsWithKeys => _manager.LoadAssetsWithKeysAsync<string>(key).AsUniTask(),
+                _ => throw new ArgumentOutOfRangeException(nameof(load)),
+            };
+
+        private UniTask StartDownload(object key, bool isKeyList, bool autoReleaseHandle)
+            => isKeyList
+                ? _manager.DownloadDependenciesAsync(new[] { key }, Addressables.MergeMode.Union, null, autoReleaseHandle)
+                : _manager.DownloadDependenciesAsync(key, null, autoReleaseHandle);
+
+        // Addressables wraps what fails inside another operation, so the cause is the innermost exception.
+        private static bool IsFailedLoad(Exception exception) => exception.GetBaseException().Message == FailedLoadMessage;
+
+        private static bool IsMissingKey(Exception exception) => exception.GetBaseException() is InvalidKeyException;
+
+        private IEnumerator AwaitFailure(UniTask task, Predicate<Exception> isCause, string description)
+        {
+            yield return RunUntil(() => task.Status != UniTaskStatus.Pending, $"{description} completed");
+            Assert.That(() => task.GetAwaiter().GetResult(), Throws.Exception.Matches(isCause), $"{description} throws the cause.");
+        }
+
+        /// <summary>
+        /// Every caller awaiting a load learns that it failed, the one that started it and the one that
+        /// <br/> joined it alike, and the next load of the key starts over instead of meeting the failure.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AwaitedLoad_LoadFails_ThrowsForEveryCaller([Values] AwaitedLoad load)
+        {
+            yield return InitializeManager();
+            InMemoryLabel label = CreateInMemoryLabel();
+            label.IsHoldingLoads = true;
+
+            // Addressables logs each failed operation.
+            LogAssert.ignoreFailingMessages = true;
+            UniTask first = StartLoad(load, InMemoryLabelKey);
+            UniTask second = StartLoad(load, InMemoryLabelKey);
+            yield return RunFrames(SettleFrames);
+            label.FinishHeldLoads(isSuccess: false);
+
+            yield return AwaitFailure(first, IsFailedLoad, "The load that started");
+            yield return AwaitFailure(second, IsFailedLoad, "The load that joined");
+            Assert.That(_manager.TrackedHandleCount, Is.EqualTo(0), "The failed load left no handle behind.");
+
+            UniTask retry = StartLoad(load, InMemoryLabelKey);
+            yield return RunUntil(() => retry.Status != UniTaskStatus.Pending, "the next load completed");
+            Assert.That(() => retry.GetAwaiter().GetResult(), Throws.Nothing, "The next load of the key succeeds.");
+            yield return RunFrames(SettleFrames);
+            AssertNoHandleErrors();
+        }
+
+        [UnityTest]
+        public IEnumerator AwaitedLoad_KeyDoesNotExist_Throws(
+            [Values(AwaitedLoad.Asset, AwaitedLoad.AssetHandle, AwaitedLoad.Assets)] AwaitedLoad load)
+        {
+            yield return InitializeManager();
+
+            LogAssert.ignoreFailingMessages = true;
+            yield return AwaitFailure(StartLoad(load, MissingKey), IsMissingKey, "The load");
+            yield return RunFrames(SettleFrames);
+            AssertNoHandleErrors();
+        }
+
+        /// <summary>
+        /// A screen that closes while it loads releases its key, which is no failure of the load.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator LoadAssetAsync_KeyReleasedWhileLoading_ReturnsNull()
+        {
+            yield return InitializeManager();
+            InMemoryLabel label = CreateInMemoryLabel();
+            label.IsHoldingLoads = true;
+
+            string asset = FirstInMemoryAsset;
+            UniTask<string> load = _manager.LoadAssetAsync<string>(InMemoryLabelKey);
+            _manager.ReleaseCachedAsset(InMemoryLabelKey);
+            label.FinishHeldLoads();
+
+            yield return Await(load, result => asset = result, "the released load completed");
+            Assert.That(asset, Is.Null);
+            yield return RunFrames(SettleFrames);
+            AssertNoHandleErrors();
+        }
+
+        /// <summary>
+        /// The dictionary load first looks up the locations of its key, and finding none is no failure.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator LoadAssetsWithKeysAsync_KeyDoesNotExist_ReturnsEmptyDictionary()
+        {
+            yield return InitializeManager();
+
+            Dictionary<string, string> assets = null;
+            yield return Await(_manager.LoadAssetsWithKeysAsync<string>(MissingKey), result => assets = result, "the load completed");
+            Assert.That(assets, Is.Not.Null.And.Empty);
+            yield return RunFrames(SettleFrames);
+            AssertNoHandleErrors();
+        }
+
+        /// <summary>
+        /// A download that fails while it runs, as when the network drops, reaches the caller awaiting it,
+        /// <br/> also when Addressables releases the handle itself before the wait ends.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator DownloadDependenciesAsync_DownloadFails_Throws(
+            [Values(false, true)] bool isKeyList, [Values(true, false)] bool autoReleaseHandle)
+        {
+            yield return InitializeManager();
+            InMemoryLabel label = CreateInMemoryLabel(typeof(IAssetBundleResource));
+            label.IsHoldingLoads = true;
+
+            LogAssert.ignoreFailingMessages = true;
+            UniTask download = StartDownload(InMemoryLabelKey, isKeyList, autoReleaseHandle);
+            yield return RunFrames(SettleFrames);
+            Assert.That(download.Status, Is.EqualTo(UniTaskStatus.Pending), "The download is in progress.");
+            label.FinishHeldLoads(isSuccess: false);
+
+            yield return AwaitFailure(download, IsFailedLoad, "The download");
+            yield return RunFrames(SettleFrames);
+            AssertNoHandleErrors();
+        }
+
+        [UnityTest]
+        public IEnumerator DownloadDependenciesAsync_KeyDoesNotExist_Throws(
+            [Values(false, true)] bool isKeyList, [Values(true, false)] bool autoReleaseHandle)
+        {
+            yield return InitializeManager();
+
+            LogAssert.ignoreFailingMessages = true;
+            yield return AwaitFailure(StartDownload(MissingKey, isKeyList, autoReleaseHandle), IsMissingKey, "The download");
             yield return RunFrames(SettleFrames);
             AssertNoHandleErrors();
         }

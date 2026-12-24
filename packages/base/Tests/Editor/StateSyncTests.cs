@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Mu3Library.Editor.Window;
 using Mu3Library.Multiplayer;
+using Mu3Library.Multiplayer.Backend;
 using Mu3Library.Multiplayer.Data;
 using Mu3Library.Multiplayer.Local;
 using Mu3Library.Multiplayer.Sync;
@@ -82,6 +83,91 @@ namespace Mu3Library.Tests
                 _value = reader.ReadInt();
                 Reads.Add((full, _value));
             }
+        }
+
+        /// <summary>
+        /// A <see cref="LocalBackend"/> whose connection can break on this side alone, as when a
+        /// player's network drops: the other side still counts the connection as open, and what
+        /// it sends there is lost.
+        /// </summary>
+        private sealed class OneSidedLossBackend : IMultiplayerBackend
+        {
+            private readonly LocalBackend _inner;
+            private readonly HashSet<ConnectionId> _broken = new HashSet<ConnectionId>();
+            private IMultiplayerBackendListener _listener;
+            private ConnectionId _connection;
+            private PlayerId _remote;
+            private bool _isDown;
+
+            public OneSidedLossBackend(LocalBackend inner)
+            {
+                _inner = inner;
+            }
+
+            /// <summary>Breaks the connection this player opened, and opens no other until it is false again.</summary>
+            public bool IsDown
+            {
+                get => _isDown;
+                set
+                {
+                    _isDown = value;
+                    if (value && _broken.Add(_connection))
+                    {
+                        _listener.OnDisconnected(_connection, _remote, BackendDisconnectKind.ConnectionLost, 0);
+                    }
+                }
+            }
+
+            public void SetListener(IMultiplayerBackendListener listener)
+            {
+                _listener = listener;
+                _inner.SetListener(listener);
+            }
+
+            public ConnectionId Connect(PlayerId host)
+            {
+                if (_isDown)
+                {
+                    return ConnectionId.None;
+                }
+
+                _remote = host;
+                _connection = _inner.Connect(host);
+                return _connection;
+            }
+
+            public void Disconnect(ConnectionId connection, int reasonCode)
+            {
+                if (!_broken.Contains(connection))
+                {
+                    _inner.Disconnect(connection, reasonCode);
+                }
+            }
+
+            public string Name => _inner.Name;
+            public bool IsAvailable => _inner.IsAvailable;
+            public PlayerId LocalPlayerId => _inner.LocalPlayerId;
+            public int MaxPacketSize => _inner.MaxPacketSize;
+            public string GetPlayerName(PlayerId player) => _inner.GetPlayerName(player);
+            public void Update() => _inner.Update();
+            public void CreateLobby(LobbyVisibility visibility, int capacity, IReadOnlyDictionary<string, string> data, Action<MultiplayerReason, LobbyId> onCompleted) => _inner.CreateLobby(visibility, capacity, data, onCompleted);
+            public void SearchLobbies(LobbySearchQuery query, Action<MultiplayerReason, IReadOnlyList<BackendLobby>> onCompleted) => _inner.SearchLobbies(query, onCompleted);
+            public void JoinLobby(LobbyId lobby, Action<MultiplayerReason> onCompleted) => _inner.JoinLobby(lobby, onCompleted);
+            public void LeaveLobby(LobbyId lobby) => _inner.LeaveLobby(lobby);
+            public string GetLobbyData(LobbyId lobby, string key) => _inner.GetLobbyData(lobby, key);
+            public bool SetLobbyData(LobbyId lobby, string key, string value) => _inner.SetLobbyData(lobby, key, value);
+            public bool DeleteLobbyData(LobbyId lobby, string key) => _inner.DeleteLobbyData(lobby, key);
+            public bool SetLobbyJoinable(LobbyId lobby, bool joinable) => _inner.SetLobbyJoinable(lobby, joinable);
+            public bool SetLobbyCapacity(LobbyId lobby, int capacity) => _inner.SetLobbyCapacity(lobby, capacity);
+            public PlayerId GetLobbyOwner(LobbyId lobby) => _inner.GetLobbyOwner(lobby);
+            public bool IsLobbyMember(LobbyId lobby, PlayerId player) => _inner.IsLobbyMember(lobby, player);
+            public bool StartListening() => _inner.StartListening();
+            public void StopListening() => _inner.StopListening();
+            public bool Send(ConnectionId connection, ReadOnlySpan<byte> data, DeliveryMode mode) => _inner.Send(connection, data, mode);
+            public bool TryGetConnectionQuality(ConnectionId connection, out ConnectionQuality quality) => _inner.TryGetConnectionQuality(connection, out quality);
+            public void LoadAvatar(PlayerId player, AvatarSize size, Action<MultiplayerReason, BackendAvatar> onCompleted) => _inner.LoadAvatar(player, size, onCompleted);
+            public bool SetPresence(string status, LobbyId group, int groupSize) => _inner.SetPresence(status, group, groupSize);
+            public void Dispose() => _inner.Dispose();
         }
 
         private LocalNetwork _network;
@@ -339,6 +425,39 @@ namespace Mu3Library.Tests
         }
 
         [Test]
+        public void PlayerWhoReturnsBeforeTheHostNoticesTheyWereAway_GetsEveryStateWhole()
+        {
+            (Node host, Node[] clients) = StartGame(1, new SessionRules(4, requireReady: false, allowLateJoin: true));
+            Node other = clients[0];
+            OneSidedLossBackend link = null;
+            Node away = CreateNode("Away", wrap: inner => link = new OneSidedLossBackend(inner));
+            Join(away, host);
+
+            // One the host owns and one another client owns, both reliable, so they go out only as they change.
+            Dictionary<Node, CounterState> hosts = _nodes.ToDictionary(node => node,
+                node => Register(node, new CounterState(1), deliveryMode: DeliveryMode.Reliable));
+            Dictionary<Node, CounterState> others = _nodes.ToDictionary(node => node,
+                node => Register(node, new CounterState(2), other.Id, DeliveryMode.Reliable));
+            Advance(0.3);
+
+            link.IsDown = true;
+            hosts[host].Value = 4;
+            others[other].Value = 5;
+            Advance(0.3);
+            Assert.That(away.Manager.State, Is.EqualTo(SessionState.Reconnecting));
+            Assert.That(host.Manager.TryGetParticipant(away.Id, out Participant seen) && seen.IsConnected, Is.True, "the host has not noticed");
+            hosts[away].Reads.Clear();
+            others[away].Reads.Clear();
+
+            link.IsDown = false;
+            AdvanceUntil(() => away.Manager.State == SessionState.InGame, 3.0);
+            Advance(0.3);
+
+            Assert.That(hosts[away].Reads, Is.EqualTo(new[] { (true, 4) }));
+            Assert.That(others[away].Reads, Is.EqualTo(new[] { (true, 5) }));
+        }
+
+        [Test]
         public void RateLimits_ThatCannotHoldWhatAClientSends_AreFound_AndLoggedAsTheGameStarts()
         {
             Node host = CreateNode("Host");
@@ -456,11 +575,11 @@ namespace Mu3Library.Tests
         }
 
         #region Helpers
-        private Node CreateNode(string name, Action<StateSyncConfig> configure = null)
+        private Node CreateNode(string name, Action<StateSyncConfig> configure = null, Func<LocalBackend, IMultiplayerBackend> wrap = null)
         {
             LocalBackend backend = new LocalBackend(_network, name);
             MultiplayerManager manager = new MultiplayerManager();
-            Assert.That(manager.Initialize(backend, new MultiplayerConfig(GameId, 1) { Clock = () => _now }).IsSuccess, Is.True);
+            Assert.That(manager.Initialize(wrap != null ? wrap(backend) : backend, new MultiplayerConfig(GameId, 1) { Clock = () => _now }).IsSuccess, Is.True);
 
             StateSyncConfig config = new StateSyncConfig(SyncMessage) { Clock = () => _now };
             configure?.Invoke(config);

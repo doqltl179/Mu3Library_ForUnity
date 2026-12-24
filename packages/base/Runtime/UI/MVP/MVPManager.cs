@@ -155,8 +155,45 @@ namespace Mu3Library.UI.MVP
 
             public PresenterPhase Phase = PresenterPhase.None;
 
+            /// <summary>Counts up with every opened window, so a later one has a higher index.</summary>
+            public int OpenIndex;
+
+            /// <summary>
+            /// The order the project gave the window, in its prefab or from code. A window that opened over one
+            /// of its own type is 2 above that one.
+            /// </summary>
+            public int OwnSortingOrder;
+
+            /// <summary>The order the manager placed the window at, its own or a higher one.</summary>
+            public int PlacedSortingOrder;
+
+            /// <summary>The place of the window's sorting layer, read while the windows are stacked.</summary>
+            public int LayerOrder;
+
             public PresenterEntry Owner;
             public readonly List<PresenterEntry> OwnedChildren = new();
+
+            /// <summary>
+            /// <c>View.SetSortingOrder</c> is public, so an order that the manager did not place is the project's.
+            /// </summary>
+            public void ReadOwnSortingOrder()
+            {
+                if (Presenter.SortingOrder != PlacedSortingOrder)
+                {
+                    OwnSortingOrder = Presenter.SortingOrder;
+                    PlacedSortingOrder = OwnSortingOrder;
+                }
+            }
+
+            public void PlaceSortingOrder(int sortingOrder)
+            {
+                PlacedSortingOrder = sortingOrder;
+
+                if (Presenter.SortingOrder != sortingOrder)
+                {
+                    Presenter.SetSortingOrder(sortingOrder);
+                }
+            }
 
             public void AddOwnedChild(PresenterEntry child)
             {
@@ -195,6 +232,11 @@ namespace Mu3Library.UI.MVP
         private readonly List<PresenterEntry> _presenterOpenChecker = new();
         private readonly List<PresenterEntry> _presenterCloseChecker = new();
         private readonly List<PresenterEntry> _presenterUnloadChecker = new();
+
+        // OutPanel uses sorting order {view.SortingOrder - 1}, so its view stands 2 above the next one down.
+        private const int OutPanelGap = 2;
+
+        private int _nextOpenIndex = 0;
 
         private PresenterEntry _focused = null;
 
@@ -981,6 +1023,8 @@ namespace Mu3Library.UI.MVP
 
         private void UpdateFocus()
         {
+            StackSortingOrders();
+
             IEnumerable<PresenterEntry> paramList = FocusCandidateEntries();
             PresenterEntry mostFront = null;
 
@@ -1085,7 +1129,9 @@ namespace Mu3Library.UI.MVP
                     continue;
                 }
 
-                int sortingOrder = param.Presenter.SortingOrder;
+                param.ReadOwnSortingOrder();
+
+                int sortingOrder = param.OwnSortingOrder;
                 if (!foundSameView || sortingOrder > maxSortingOrder)
                 {
                     foundSameView = true;
@@ -1095,11 +1141,70 @@ namespace Mu3Library.UI.MVP
 
             if (foundSameView)
             {
-                // OutPanel uses sorting order {view.SortingOrder - 1}, so keep view gap at 2.
-                if (presenterParam.Presenter.SortingOrder < maxSortingOrder + 2)
+                if (presenterParam.Presenter.SortingOrder < maxSortingOrder + OutPanelGap)
                 {
-                    presenterParam.Presenter.SetSortingOrder(maxSortingOrder + 2);
+                    presenterParam.Presenter.SetSortingOrder(maxSortingOrder + OutPanelGap);
                 }
+            }
+
+            presenterParam.OpenIndex = _nextOpenIndex++;
+            presenterParam.ReadOwnSortingOrder();
+        }
+
+        /// <summary>
+        /// Makes room for an <see cref="OutPanel"/> right behind each shown window that uses one. The windows
+        /// of a layer are stacked by the order the project gave them, and windows of the same order by when
+        /// they opened. A window is raised only for that room, or to keep its place over a raised one: content
+        /// that a view sorts on its own, such as particles, does not follow it. The stack is built again from
+        /// the project's orders each time, so a window comes back down once what it was raised over is gone.
+        /// </summary>
+        private void StackSortingOrders()
+        {
+            List<PresenterEntry> stack = new List<PresenterEntry>();
+
+            foreach (PresenterEntry param in _presenterEntries.Values)
+            {
+                // A window that is still loading is not on screen, and its presenter can still give it an order.
+                if (!param.Presenter.IsViewExist || param.Phase == PresenterPhase.Loading)
+                {
+                    continue;
+                }
+
+                param.ReadOwnSortingOrder();
+                param.LayerOrder = GetSortingLayerOrder(param.Presenter.CanvasLayerName);
+
+                stack.Add(param);
+            }
+
+            stack.Sort((a, b) =>
+            {
+                int compared = a.LayerOrder.CompareTo(b.LayerOrder);
+                if (compared == 0)
+                {
+                    compared = a.OwnSortingOrder.CompareTo(b.OwnSortingOrder);
+                }
+
+                return compared != 0 ? compared : a.OpenIndex.CompareTo(b.OpenIndex);
+            });
+
+            PresenterEntry below = null;
+
+            foreach (PresenterEntry param in stack)
+            {
+                int sortingOrder = param.OwnSortingOrder;
+
+                if (below != null && below.LayerOrder == param.LayerOrder)
+                {
+                    int gap = param.OutPanelSettings.UseOutPanel ? OutPanelGap
+                        : param.OwnSortingOrder > below.OwnSortingOrder ? 1
+                        : 0;
+                    sortingOrder = Mathf.Max(sortingOrder, below.PlacedSortingOrder + gap);
+                }
+
+                // A canvas keeps its order in 16 bits, and a higher one comes back negative.
+                param.PlaceSortingOrder(Mathf.Min(sortingOrder, short.MaxValue));
+
+                below = param;
             }
         }
 
@@ -1226,6 +1331,14 @@ namespace Mu3Library.UI.MVP
             _objectInjector?.Inject(presenter);
 
             return presenter;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSortingLayers()
+        {
+            // Without a domain reload a layer added since the last play session would stay unknown.
+            m_sortingLayers = null;
+            m_sortingLayerOrderMap.Clear();
         }
 
         private static int GetSortingLayerOrder(string layerName)

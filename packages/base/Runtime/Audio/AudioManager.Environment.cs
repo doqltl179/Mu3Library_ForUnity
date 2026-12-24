@@ -117,7 +117,7 @@ namespace Mu3Library.Audio
         }
 
         /// <summary>
-        /// Fades out the first active Environment controller playing the specified clip, then pools it.
+        /// Fades out the first active Environment controller of the specified clip, a paused one too, then pools it.
         /// If the controller is in a loop interval, it is pooled immediately without fading.
         /// </summary>
         public void FadeOutFirstEnvironment(AudioClip clip, float fadeTime = 1.0f)
@@ -138,7 +138,7 @@ namespace Mu3Library.Audio
                     continue;
                 }
 
-                if ((controller.IsPlaying || controller.IsInLoopInterval) && controller.IsSameClip(clip))
+                if (controller.IsUnderWay && controller.IsSameClip(clip))
                 {
                     _environmentControllers.RemoveAt(i);
                     _environmentFadingOutControllers.Add(controller);
@@ -289,7 +289,7 @@ namespace Mu3Library.Audio
                     continue;
                 }
 
-                if ((controller.IsPlaying || controller.IsInLoopInterval) && controller.IsSameClip(clip))
+                if (controller.IsUnderWay && controller.IsSameClip(clip))
                 {
                     PoolController(_environmentPool, controller);
 

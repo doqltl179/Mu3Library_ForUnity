@@ -2,10 +2,13 @@
     "name": "Mu3Library.Localization.Tests.Editor",
     "rootNamespace": "Mu3Library.Tests",
     "references": [
+        "Mu3Library.Editor",
         "Mu3Library.Localization",
+        "Mu3Library.Localization.Editor",
         "UniTask",
         "Unity.Addressables",
         "Unity.Localization",
+        "Unity.Localization.Editor",
         "Unity.ResourceManager",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

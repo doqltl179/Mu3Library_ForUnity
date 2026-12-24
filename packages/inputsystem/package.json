@@ -1,6 +1,6 @@
 {
     "name": "com.github.doqltl179.mu3library.inputsystem",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "displayName": "Mu3 Library Input System",
     "description": "Input System management for Mu3Library: InputSystemManager keeps Input Action assets under string IDs, finds their action maps and actions by ID or by name, runs interactive rebinds, and saves and restores binding overrides as JSON. The InputSystem Data Exporter drawer generates a script of the names and IDs of an asset, its action maps, and its actions.",
     "unity": "6000.3",

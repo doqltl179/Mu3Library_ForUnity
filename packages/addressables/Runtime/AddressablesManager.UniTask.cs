@@ -27,22 +27,17 @@ namespace Mu3Library.Addressable
 
             if (TryGetValidCachedHandle(cacheKey, out AsyncOperationHandle existing))
             {
-                if (!existing.IsDone)
+                T existingAsset = null;
+                try
                 {
-                    T existingAsset = null;
-                    try
-                    {
-                        await existing.ToUniTask();
-                    }
-                    finally
-                    {
-                        existingAsset = FinalizeCachedLoad<T>(key, cacheKey, existing);
-                    }
-
-                    return existingAsset;
+                    await WaitForSuccessAsync(existing);
+                }
+                finally
+                {
+                    existingAsset = FinalizeCachedLoad<T>(key, cacheKey, existing);
                 }
 
-                return FinalizeCachedLoad<T>(key, cacheKey, existing);
+                return existingAsset;
             }
 
             AsyncOperationHandle<T> handle = Addressables.LoadAssetAsync<T>(key);
@@ -51,7 +46,7 @@ namespace Mu3Library.Addressable
             T asset = null;
             try
             {
-                await handle.ToUniTask();
+                await WaitForSuccessAsync(handle);
             }
             finally
             {
@@ -74,18 +69,11 @@ namespace Mu3Library.Addressable
             if (TryGetValidCachedHandle(cacheKey, out AsyncOperationHandle existing))
             {
                 IList<T> existingAssets = null;
-                if (!existing.IsDone)
+                try
                 {
-                    try
-                    {
-                        await existing.ToUniTask();
-                    }
-                    finally
-                    {
-                        existingAssets = FinalizeCachedLoad<IList<T>>(key, cacheKey, existing);
-                    }
+                    await WaitForSuccessAsync(existing);
                 }
-                else
+                finally
                 {
                     existingAssets = FinalizeCachedLoad<IList<T>>(key, cacheKey, existing);
                 }
@@ -101,7 +89,7 @@ namespace Mu3Library.Addressable
             IList<T> assets = null;
             try
             {
-                await handle.ToUniTask();
+                await WaitForSuccessAsync(handle);
             }
             finally
             {
@@ -121,22 +109,17 @@ namespace Mu3Library.Addressable
 
             if (TryGetValidCachedHandle(cacheKey, out AsyncOperationHandle existing))
             {
-                if (!existing.IsDone)
+                Dictionary<string, T> existingAssets = null;
+                try
                 {
-                    Dictionary<string, T> existingAssets = null;
-                    try
-                    {
-                        await existing.ToUniTask();
-                    }
-                    finally
-                    {
-                        existingAssets = FinalizeAssetsWithKeysLoad<T>(key, cacheKey, existing);
-                    }
-
-                    return existingAssets;
+                    await WaitForSuccessAsync(existing);
+                }
+                finally
+                {
+                    existingAssets = FinalizeAssetsWithKeysLoad<T>(key, cacheKey, existing);
                 }
 
-                return FinalizeAssetsWithKeysLoad<T>(key, cacheKey, existing);
+                return existingAssets;
             }
 
             AsyncOperationHandle<Dictionary<string, T>> handle = CreateLoadAssetsWithKeysOperation<T>(key);
@@ -145,7 +128,7 @@ namespace Mu3Library.Addressable
             Dictionary<string, T> assets = null;
             try
             {
-                await handle.ToUniTask();
+                await WaitForSuccessAsync(handle);
             }
             finally
             {
@@ -220,7 +203,7 @@ namespace Mu3Library.Addressable
             TrackDownloadHandle(handle, progress);
             try
             {
-                await handle.ToUniTask();
+                await WaitForSuccessAsync(handle);
             }
             finally
             {
@@ -237,7 +220,7 @@ namespace Mu3Library.Addressable
             TrackDownloadHandle(handle, progress);
             try
             {
-                await handle.ToUniTask();
+                await WaitForSuccessAsync(handle);
             }
             finally
             {
@@ -247,6 +230,38 @@ namespace Mu3Library.Addressable
                 }
             }
         }
+
+        /// <summary>
+        /// Waits for a load or a download and throws its exception when it failed. Awaiting the handle
+        /// <br/> itself does not: Mu3Library.Addressables does not reference UniTask.Addressables, so that
+        /// <br/> binds to UniTask's IEnumerator extension, which only waits for IsDone. The failure is read
+        /// <br/> inside the completion callback, since by the time the await resumes an auto-released handle,
+        /// <br/> or one another caller of the same load released, may be gone.
+        /// </summary>
+        private static async UniTask WaitForSuccessAsync(AsyncOperationHandle handle)
+        {
+            Exception failure = null;
+            if (!handle.IsDone)
+            {
+                handle.Completed += operation => failure = GetFailure(operation);
+                await handle.ToUniTask();
+            }
+
+            // Addressables marks an operation failed before it runs the completion callbacks, so the
+            // handle can be done, and still valid, while its callback has not run yet.
+            if (failure == null && handle.IsValid())
+            {
+                failure = GetFailure(handle);
+            }
+
+            if (failure != null)
+            {
+                throw failure;
+            }
+        }
+
+        private static Exception GetFailure(AsyncOperationHandle handle)
+            => handle.Status == AsyncOperationStatus.Failed ? handle.OperationException : null;
 
         // The catalog calls go through the callback path, which reads the handle inside its completion
         // callback: with auto-release, Addressables releases the handle right after the callbacks ran,

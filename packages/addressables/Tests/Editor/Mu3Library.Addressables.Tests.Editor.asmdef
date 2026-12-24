@@ -3,8 +3,11 @@
     "rootNamespace": "Mu3Library.Tests",
     "references": [
         "Mu3Library.Addressables",
+        "Mu3Library.Addressables.Editor",
+        "Mu3Library.Editor",
         "UniTask",
         "Unity.Addressables",
+        "Unity.Addressables.Editor",
         "Unity.ResourceManager",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

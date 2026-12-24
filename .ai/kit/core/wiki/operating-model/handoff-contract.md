@@ -27,6 +27,7 @@ Use for every non-trivial dispatch or return. A one-line handoff is enough for t
 - Objective: <outcome and acceptance criteria>
 - Status: not-started | in-progress | blocked | review-needed | complete
 - Write scope: <paths this owner may change>
+- Read set: Received: <excerpt output> · May open: <stamp or commit IDs, and the part to read> · Already loaded: <files>
 - Done: <facts only, no transcripts>
 - Artifacts: <files, commits, commands, outputs the next owner needs>
 - Verification: <commands run and results; what was not run>
@@ -36,10 +37,20 @@ Use for every non-trivial dispatch or return. A one-line handoff is enough for t
 - Persist: none | lesson | project wiki | upstream — <reason>
 ```
 
+## Read Set
+
+The receiver works from what the packet gives it instead of reading again what the sender already read. `Read set` carries the unit's read set («Scope Analysis» in [concurrency.md](concurrency.md)) in three groups:
+
+- **Received:** each part the unit must follow (a rule section, a spec section, code it calls or imitates), as the output of `agentkit.py excerpt`, which prints each part with its stamp. Run it when dispatching, on the checkout the receiver works in, or on the branch that checkout will be cut from. Never quote from memory: what you read is stale once you edited the file or ran `sync`, a merge, a pull, or a branch switch.
+- **May open:** a file the unit edits, since most tools must read a file before editing it, a part over the excerpt limit, or a long page the receiver may need only in part, as its stamp (`agentkit.py stamp`) and the part to read; a diff, as its commit IDs.
+- **Already loaded:** files the receiver's tool loads by itself, such as `AGENTS.md` and, for a rendered agent, its own card; never tell it to read them. List `AGENTS.md` here only when the receiver's checkout has the same `AGENTS.md` stamp as yours; otherwise it goes under May open.
+
+A return packet's `Read set` lists the stamps of the files outside its write set that its result rests on.
+
 ## Field Rules
 
 - Facts, not narration. Summarize command output to the result, the failure point, and affected files.
-- State the objective and acceptance criteria in the packet; point to specs, issues, plans, decision records, commits, and files by link or path for everything else instead of pasting their content.
+- State the objective and acceptance criteria in the packet; give the content the unit relies on per «Read Set», and point to issues, plans, and commits by number, link, or path.
 - `Verification` lists only what actually ran in this task.
 - A `blocked` status names what unblocks it.
 

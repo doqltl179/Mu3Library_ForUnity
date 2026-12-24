@@ -41,6 +41,12 @@ namespace Mu3Library.Scene
         public void ActivateSingleScene(string sceneName);
         public void LoadSingleScene(string sceneName);
 
+        /// <summary>
+        /// Loads the scene up to the point where <see cref="ActivateAdditiveScene"/> shows it. Until
+        /// <br/> then, Unity ends no scene command given after this one except another preload: such a
+        /// <br/> command logs what it waits for and ends after the activation, and an awaited one is
+        /// <br/> rejected with <see cref="SceneCommandRejectReason.ActivationPending"/>.
+        /// </summary>
         public void PreloadAdditiveScene(string sceneName);
         public void ActivateAdditiveScene(string sceneName);
         public void LoadAdditiveScene(string sceneName);

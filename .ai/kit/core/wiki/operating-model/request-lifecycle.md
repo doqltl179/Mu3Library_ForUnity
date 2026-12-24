@@ -16,7 +16,8 @@ This page owns the order of steps. Each step links to the page or skill that own
 ## Route Away When
 
 - the kit itself is being changed: follow this order, and also [change-intake.md](../evolution/change-intake.md) for kit-level changes,
-- only owner selection is unclear: [routing.md](routing.md).
+- only owner selection is unclear: [routing.md](routing.md),
+- you are an owner dispatched to work one unit: «Role Protocol» in [delegation.md](delegation.md).
 
 ## Required Order
 

@@ -106,6 +106,7 @@ namespace Mu3Library.Multiplayer.Sync
 
         private readonly IMultiplayerManager _session;
         private readonly IMultiplayerMessenger _messenger;
+        private readonly IMultiplayerManagerEventBus _sessionEvents;
         private readonly ushort _messageType;
         private readonly float _tickInterval;
         private readonly int _maxBytesPerTick;
@@ -159,7 +160,9 @@ namespace Mu3Library.Multiplayer.Sync
 
         /// <summary>
         /// Registers the config's message type on <paramref name="messenger"/>, which belongs to
-        /// <paramref name="session"/>, as every player of the game does.
+        /// <paramref name="session"/>, as every player of the game does. A session that is also an
+        /// <see cref="IMultiplayerManagerEventBus"/>, as <see cref="MultiplayerManager"/> is, tells
+        /// the host of a player who came back before any tick saw them away.
         /// </summary>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         /// <exception cref="ArgumentOutOfRangeException">
@@ -209,6 +212,12 @@ namespace Mu3Library.Multiplayer.Sync
                 throw new InvalidOperationException($"State sync could not register message type {_messageType}: {registered}.");
             }
 
+            _sessionEvents = session as IMultiplayerManagerEventBus;
+            if (_sessionEvents != null)
+            {
+                _sessionEvents.OnParticipantReconnected += OnParticipantReconnected;
+            }
+
             StateSyncManagerRegistry.Add(this);
         }
 
@@ -221,6 +230,11 @@ namespace Mu3Library.Multiplayer.Sync
 
             _isDisposed = true;
             _messenger.UnregisterMessage(_messageType);
+            if (_sessionEvents != null)
+            {
+                _sessionEvents.OnParticipantReconnected -= OnParticipantReconnected;
+            }
+
             StateSyncManagerRegistry.Remove(this);
             _entries.Clear();
             _byId.Clear();
@@ -494,6 +508,22 @@ namespace Mu3Library.Multiplayer.Sync
             for (int slot = 0; slot < MaxPlayers; slot++)
             {
                 if (!_seen[slot])
+                {
+                    _slots[slot] = PlayerId.None;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Empties the slot of a player who came back, so the next tick takes them as new. No tick
+        /// may have seen them away, as when they return before the host notices that their old
+        /// connection broke, and what went out on that connection may be lost.
+        /// </summary>
+        private void OnParticipantReconnected(Participant participant)
+        {
+            for (int slot = 0; slot < MaxPlayers; slot++)
+            {
+                if (_slots[slot] == participant.Id)
                 {
                     _slots[slot] = PlayerId.None;
                 }

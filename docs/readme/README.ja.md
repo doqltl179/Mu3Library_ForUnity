@@ -62,31 +62,31 @@
 3. 以下のURLのいずれかを入力:
    ```
     # Base パッケージ
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/base#base/v0.32.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/base#base/v0.33.0
 
     # Notifications パッケージ
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/notifications#notifications/v0.1.0
 
     # Input System パッケージ（先に Base をインストール）
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/inputsystem#inputsystem/v0.1.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/inputsystem#inputsystem/v0.1.1
 
     # Localization パッケージ（先に Base をインストール）
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/localization#localization/v0.1.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/localization#localization/v0.1.1
 
     # Addressables パッケージ（先に Base をインストール）
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/addressables#addressables/v0.2.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/addressables#addressables/v0.3.0
 
     # DI パッケージ（先に Base をインストール）
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/di#di/v0.2.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/di#di/v0.2.1
 
     # Steam パッケージ（先に Steamworks.NET と Base をインストール）
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/steam#steam/v0.4.0
 
     # URP パッケージ（先に Base をインストール）
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/urp#urp/v0.5.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/urp#urp/v0.5.1
 
     # Watermelon Game パッケージ（先に Base をインストール）
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/game/watermelon#game/watermelon/v0.8.1
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/game/watermelon#game/watermelon/v0.8.2
    ```
 
 URP と Watermelon Game はどちらも Base に依存するため、どちらよりも先に Base をインストールしてください。Watermelon Game に URP は必要ありません。
@@ -263,6 +263,8 @@ public class UIBootstrap : MonoBehaviour
 
 presenter を開くたびに変わるデータは `Arguments` で渡してください。
 
+同じ sorting layer のウィンドウは、sorting order の順に描画されます。この order は、プレハブの `Canvas` の値か、`LoadFunc()` などでコードが `View.SetSortingOrder` を使ってウィンドウに与えた値です。ポップアップには、その下になるウィンドウより 2 以上大きい order を設定してください。ウィンドウの後ろを暗くし、その横のクリックを受け取る `OutPanel` が、それを使うウィンドウより 1 つ小さい order に置かれるためです。表示したウィンドウが `OutPanel` を使い、order にその余地がない場合、たとえば両方のプレハブを既定の 0 のままにしてメニューの上に開いた場合、`MVPManager` はそのウィンドウと、それより手前にあるべきウィンドウを一緒に引き上げます。引き上げられたウィンドウは、その下にあったウィンドウがなくなると元に戻ります。`overrideSorting` を有効にした入れ子の `Canvas` やパーティクルシステムのように、view の中で独自に描画順を持つ要素は、引き上げられたウィンドウと一緒には動きません。ウィンドウは、コードが order を与えない限り、同じ型のほかのウィンドウより手前に開きます。型の異なるウィンドウが同じ order で `OutPanel` なしに開いた場合、順序は離されず、どちらが手前になるかは決まっていません。
+
 presenter を連結して開く場合は、ownership と visual host を分けて設定します。
 
 ```csharp
@@ -327,7 +329,7 @@ void Start()
 }
 ```
 
-フェード、ダッキング、ループ間隔、プレイリストのトラック間の間隔は既定で非スケール時間で進むため、ソース自体が再生を続けるのと同じく、`Time.timeScale` が 0 の間も進み続けます。ゲームのタイムスケールに従わせるには `_audioManager.TimeMode = TimeMode.Scaled;` を設定してください。`PlayBgm`、`PlayBgmForce`、`TransitionBgm` は `StopBgm` と同じく、再生中の BGM プレイリストを終了します。
+フェード、ダッキング、ループ間隔、プレイリストのトラック間の間隔は既定で非スケール時間で進むため、ソース自体が再生を続けるのと同じく、`Time.timeScale` が 0 の間も進み続けます。ゲームのタイムスケールに従わせるには `_audioManager.TimeMode = TimeMode.Scaled;` を設定してください。`PlayBgm`、`PlayBgmForce`、`TransitionBgm` は `StopBgm` と同じく、再生中の BGM プレイリストを終了します。`StopBgmPlaylist(clips)` は、同じ配列で開始したプレイリストが再生されている間だけ BGM を停止するため、マネージャーを共有するシステムが、その後にほかのシステムが流した音楽を止めることはありません。`FadeOutBgm` は、プレイリストの次のトラックも待たせる一時停止で終わります。`FadeInBgm` は BGM を続きから再開し、`PlayBgm` は改めて開始しますが、一時停止メニューを閉じるときなどに呼ぶ `UnPause` と `UnPauseBgm` は無音のままにします。
 
 ### Addressables
 key でアセットをロードしてキャッシュし、カタログの確認と更新を 1 つずつ実行する `AddressablesManager` は、独立した Addressables パッケージに移りました。使い方はその [README](../../packages/addressables/README.md) を参照してください。Base は下の Scene Loader の Addressables シーンロードを残します。
@@ -361,6 +363,17 @@ _sceneLoaderEventBus.OnSceneLoadFailed += info =>
 
 await _sceneLoader.LoadSingleSceneAsync("Main");
 await _sceneLoader.LoadSingleSceneWithAddressablesAsync("Sample_Addressables");
+```
+
+これらのイベントのハンドラーは、どれも次のコマンドを出せます。シーンがロードされたら次のロードを、プリロードされたらアクティブ化を行う、といった使い方です。コマンドはすぐに有効になり、そのイベントはすべての購読者が現在のイベントを受け取った後に続くため、全員が起きた順にイベントを受け取ります。コマンドへの応答である `OnSceneCommandRejected` だけは、呼び出しの中で届きます。
+
+プリロードしたシーンは、ゲームがアクティブ化するまで待ちます。それまで Unity は、そのプリロードより後に開始したシーン操作を完了させません。ほかのシーンのプリロードだけは続けます。そのため、別の additive シーンのロードやアンロード、または後からプリロードしたシーンのアクティブ化は、先にプリロードしたシーンがアクティブ化された後にようやく完了し、`SceneLoader` は両方のシーンの名前を示す警告をログに出します。await する形式は、同じコードがその次にシーンをアクティブ化する場合には決して戻らないため、すぐに `false` を返し、`OnSceneCommandRejected` が理由として `ActivationPending` を知らせます。Addressables のシーンは、バンドルがロードされて初めて Unity に渡されるため、プリロードより前に開始したロードでも、その後ろで待つことになる場合があります。次のシーンは、進行中のロードが終わってからプリロードしてください。プレイヤーがあるゾーンから次のゾーンへ移動するときは、先に新しいゾーンをアクティブ化してから、古いゾーンをアンロードします。
+
+```csharp
+await _sceneLoader.PreloadAdditiveSceneAsync("ZoneB"); // ドアの近くで
+
+await _sceneLoader.ActivateAdditiveSceneAsync("ZoneB"); // ドアに着いたら
+await _sceneLoader.UnloadAdditiveSceneAsync("ZoneA");
 ```
 
 ### ステートマシン

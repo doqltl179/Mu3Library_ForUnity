@@ -58,7 +58,7 @@ public class PlayerControls : MonoBehaviour
 }
 ```
 
-`StartInteractiveRebind` disables the action while the rebind runs and gives it back the enabled state it had once the rebind completes or is canceled. For a binding index out of range, or one that points at a composite, whose parts are rebound instead, it logs an error and returns `null`. `IInputSystemManagerEventBus` reports the assets added and removed and the rebinds started, completed, and canceled.
+`StartInteractiveRebind` disables the action while the rebind runs and gives it back the enabled state it had once the rebind completes or is canceled. For a binding index out of range, or one that points at a composite, whose parts are rebound instead, it logs an error and returns `null`. Any control in `cancellingThroughControls` cancels the rebind instead of being bound. `IInputSystemManagerEventBus` reports the assets added and removed and the rebinds started, completed, and canceled.
 
 Adding an asset under an ID already in use replaces the earlier asset, with a warning. `Dispose` disables every asset the manager holds and destroys only the assets it built itself from JSON with `AddInputActionAssetFromJson`; an asset added from outside stays with its owner.
 
@@ -84,6 +84,8 @@ Create the drawer with **Assets > Create > Mu3Library > Editor Window > Window D
 ```csharp
 InputAction jump = input.GetInputAction(PlayerActions.Gameplay.Jump.Id);
 ```
+
+A map or an action whose name is already taken where its class goes, by the class around it, by `Name` or `Id`, or by one before it, gets a number: the action `Move` of the map `Move` is `Move.Move_2`. One named like a C# keyword gets an underscore in front, such as `_lock`. The `Name` constant keeps the original name.
 
 ## Documentation
 

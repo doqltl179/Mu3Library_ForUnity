@@ -6,6 +6,10 @@ Detailed per-release notes live in the repository root `CHANGELOG.md` under the 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+- See `addressables/0.3.0` in the repository root `CHANGELOG.md`. Highlights: an awaited load or download that fails throws the exception Addressables reports, so code that checked an awaited result for null has to catch it instead; and the Addressable Group Data Exporter writes scripts that compile when a name collides with one it adds.
+
 ## [0.2.0] - 2026-11-22
 
 - See `addressables/0.2.0` in the repository root `CHANGELOG.md`. Highlights: `LoadAssetHandle` and `LoadAssetHandleAsync` hand each caller an `AssetHandle<T>`, and the last handle disposed releases the cached asset; a class of the game's own that implements `IAddressablesManager` adds the new members.

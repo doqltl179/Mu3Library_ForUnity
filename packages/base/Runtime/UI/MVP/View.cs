@@ -367,11 +367,6 @@ namespace Mu3Library.UI.MVP
             _canvas.sortingOrder = sortingOrder;
         }
 
-        internal void OverwriteInto(Canvas target)
-        {
-            _canvas.CopyTo(target, true, true);
-        }
-
         public void Stretch() => _rectTransform.Stretch();
         #endregion
     }

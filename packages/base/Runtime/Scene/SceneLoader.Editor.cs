@@ -117,7 +117,7 @@ namespace Mu3Library.Scene
                 return RejectSceneCommand(sceneName, commandType, SceneCommandRejectReason.SceneNotFound);
             }
 
-            SceneCommandGate gate = GuardAdditiveScenePreload(sceneName, commandType, autoActivate);
+            SceneCommandGate gate = GuardAdditiveScenePreload(sceneName, commandType, autoActivate, isAwaited: false);
             if (gate.IsSettled)
             {
                 return gate.Result;
@@ -154,7 +154,7 @@ namespace Mu3Library.Scene
                 return RejectSceneCommand(assetPath, SceneCommandType.UnloadAdditive, SceneCommandRejectReason.InvalidSceneName);
             }
 
-            SceneCommandGate gate = GuardAdditiveSceneUnload(sceneName);
+            SceneCommandGate gate = GuardAdditiveSceneUnload(sceneName, isAwaited: false);
             if (gate.IsSettled)
             {
                 return gate.Result;

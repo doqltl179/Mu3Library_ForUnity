@@ -82,6 +82,16 @@ One row per concept, one column per language of the localized copies («Human-Fa
 | release build | A player build made without Development Build | 릴리스 빌드 | リリースビルド |
 | Development Build, Steam Cloud, Steam Remote Storage | The Unity build option and Steam feature names | = | = |
 | data version, migration | A save section's `Version`, and the `Migrate` step that brings data saved with an older one up to it | 데이터 버전, 마이그레이션 | データバージョン、移行 |
+| additive scene | A scene loaded beside the current ones, as opposed to a single scene | additive 씬 | additive シーン |
+| preload, activate (a scene) | Loading a scene up to the point where Unity holds it back (`PreloadAdditiveScene`), and letting it in (`ActivateAdditiveScene`) | 프리로드, 활성화 | プリロード、アクティブ化 |
+| sorting layer, sorting order | The `Canvas` settings that decide which window is in front; a bare "order" in the source stays `order` | = | = |
+| popup | A window opened over another one, such as a menu | 팝업 | ポップアップ |
+| playlist, track | The BGM clips `IAudioManager` plays one after another, and one of them | 플레이리스트, 트랙 | プレイリスト、トラック |
+| action map, interactive rebind | An Input System action map, and binding an action to the control the player presses next (`StartInteractiveRebind`) | 액션 맵, 인터랙티브 리바인딩 | アクションマップ、対話的リバインド |
+| Resources Path Exporter, InputSystem Data Exporter, Localization Data Exporter, Localization Character Collector, Addressable Group Data Exporter | Drawer names | = | = |
+| root class | The class an exporter's script starts from, whose name the drawer takes | 루트 클래스 | ルートクラス |
+| play session, domain reload | One run of Play Mode in the editor, and the reset of script state that Unity can skip when Play Mode starts | 플레이 세션, 도메인 리로드 | プレイセッション、ドメインリロード |
+| font atlas, replacement character | The texture a font asset is drawn from, and U+FFFD | 폰트 아틀라스, 대체 문자 | フォントアトラス、置換文字 |
 
 ## Style Notes
 

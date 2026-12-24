@@ -62,31 +62,31 @@
 3. Enter one of the following URLs:
    ```
     # Base package
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/base#base/v0.32.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/base#base/v0.33.0
 
     # Notifications package
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/notifications#notifications/v0.1.0
 
     # Input System package (install Base first)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/inputsystem#inputsystem/v0.1.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/inputsystem#inputsystem/v0.1.1
 
     # Localization package (install Base first)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/localization#localization/v0.1.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/localization#localization/v0.1.1
 
     # Addressables package (install Base first)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/addressables#addressables/v0.2.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/addressables#addressables/v0.3.0
 
     # DI package (install Base first)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/di#di/v0.2.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/di#di/v0.2.1
 
     # Steam package (install Steamworks.NET and Base first)
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/steam#steam/v0.4.0
 
     # URP package (install Base first)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/urp#urp/v0.5.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/urp#urp/v0.5.1
 
     # Watermelon Game package (install Base first)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/game/watermelon#game/watermelon/v0.8.1
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/game/watermelon#game/watermelon/v0.8.2
    ```
 
 URP and Watermelon Game each depend on Base, so install Base before either. Watermelon Game does not need URP.
@@ -263,6 +263,8 @@ public class UIBootstrap : MonoBehaviour
 
 Use `Arguments` for data that changes each time a presenter is opened.
 
+Windows on the same sorting layer are drawn by sorting order: the one of the prefab's `Canvas`, or the one your code gives a window with `View.SetSortingOrder`, such as in `LoadFunc()`. Give a popup an order at least 2 above the window it opens over: the `OutPanel` that dims what is behind a window and takes the clicks beside it sits one below that window. When a shown window uses an `OutPanel` and the orders leave no room for it, such as over a menu when both prefabs are left at the default 0, `MVPManager` raises the window, and with it the windows that belong in front of it. They come back down once the window they were raised over is gone. Content that a view sorts on its own, such as a nested `Canvas` with `overrideSorting` or a particle system, does not move with a raised window. A window opens in front of the others of its own type, unless your code gives it an order. Windows of different types that share an order and open without an `OutPanel` are not kept apart, and which of them is in front is not defined.
+
 For chained presenters, ownership and visual hosting are configured separately.
 
 ```csharp
@@ -327,7 +329,7 @@ void Start()
 }
 ```
 
-Fades, ducks, loop intervals, and the gap between playlist tracks advance on unscaled time by default, so they keep running while `Time.timeScale` is 0, as the sources themselves keep playing then. Set `_audioManager.TimeMode = TimeMode.Scaled;` to have them follow the game's time scale. `PlayBgm`, `PlayBgmForce`, and `TransitionBgm` end a running BGM playlist, as `StopBgm` does.
+Fades, ducks, loop intervals, and the gap between playlist tracks advance on unscaled time by default, so they keep running while `Time.timeScale` is 0, as the sources themselves keep playing then. Set `_audioManager.TimeMode = TimeMode.Scaled;` to have them follow the game's time scale. `PlayBgm`, `PlayBgmForce`, and `TransitionBgm` end a running BGM playlist, as `StopBgm` does. `StopBgmPlaylist(clips)` stops the BGM only while the playlist started with that same array runs, so a system that shares the manager leaves the music that another one has put on since playing. `FadeOutBgm` ends in a pause that also holds back the next track of a playlist: `FadeInBgm` resumes the BGM and `PlayBgm` starts it again, while `UnPause` and `UnPauseBgm`, as when a pause menu closes, leave it silent.
 
 ### Addressables
 `AddressablesManager`, which loads and caches assets by key and runs catalog checks and updates one call at a time, moved to the separate Addressables package: see its [README](packages/addressables/README.md) for its use. Base keeps the Addressables scene loading of the Scene Loader below.
@@ -361,6 +363,17 @@ _sceneLoaderEventBus.OnSceneLoadFailed += info =>
 
 await _sceneLoader.LoadSingleSceneAsync("Main");
 await _sceneLoader.LoadSingleSceneWithAddressablesAsync("Sample_Addressables");
+```
+
+A handler of any of these events may give the next command, such as the next load once a scene is loaded, or the activation once it is preloaded. The command takes effect at once, and its events follow once every subscriber heard the current one, so all of them hear the events in the order they happened; only `OnSceneCommandRejected`, the answer to a command, comes within the call.
+
+A preloaded scene waits until the game activates it, and until then Unity ends no scene operation started after the preload, except that it still preloads other scenes. A load or unload of another additive scene, or the activation of one preloaded later, therefore ends only after that scene is activated, and `SceneLoader` logs a warning that names both scenes. The awaited forms would never return if the same code activates the scene next, so they return `false` at once, and `OnSceneCommandRejected` gives the reason `ActivationPending`. An Addressables scene reaches Unity only once its bundles are loaded, so there even a load started before the preload can end up waiting behind it: preload the next scene once the current loads ended. When the player moves from one zone to the next, activate the new zone first, then unload the old one:
+
+```csharp
+await _sceneLoader.PreloadAdditiveSceneAsync("ZoneB"); // near the door
+
+await _sceneLoader.ActivateAdditiveSceneAsync("ZoneB"); // at the door
+await _sceneLoader.UnloadAdditiveSceneAsync("ZoneA");
 ```
 
 ### State Machine
