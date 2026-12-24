@@ -452,6 +452,14 @@ _flow.Dispose();
 Simplifies HTTP request handling.
 
 ```csharp
+// JsonUtility writes the request body, so give it a [Serializable] class: it writes an anonymous type as {}.
+[Serializable]
+public class ScoreRequest
+{
+    public string username;
+    public int score;
+}
+
 [Inject] private IWebRequestManager _webRequest;
 
 // GET request
@@ -461,8 +469,8 @@ _webRequest.Get<string>("https://api.example.com/data", response =>
 });
 
 // POST request
-var requestBody = new { username = "player", score = 100 };
-_webRequest.Post<object, ServerResponse>("https://api.example.com/submit", requestBody, response =>
+var requestBody = new ScoreRequest { username = "player", score = 100 };
+_webRequest.Post<ScoreRequest, ServerResponse>("https://api.example.com/submit", requestBody, response =>
 {
     Debug.Log($"Success: {response.message}");
 });
@@ -593,6 +601,7 @@ using UnityEngine;
 public class ConsoleSetup : MonoBehaviour
 {
     private DebugConsoleManager _console;
+    private DebugConsoleView _view;
 
     private void Awake()
     {
@@ -610,12 +619,21 @@ public class ConsoleSetup : MonoBehaviour
         _console.PlayerConsoleEnabled = _settings.AllowPlayerConsole;
         _console.OnProgressModified += commandName => _saveData.UsedConsole = true;
 
-        DebugConsoleView.Create(_console);   // the ` key opens it
+        _view = DebugConsoleView.Create(_console);   // the ` key opens it
     }
 
     private void GiveItem(int item, int count = 1) { /* ... */ }
 
-    private void OnDestroy() => _console.Dispose();
+    private void OnDestroy()
+    {
+        // Create keeps the view across scene loads, so destroy it with the console it draws.
+        if (_view != null)
+        {
+            Destroy(_view.gameObject);
+        }
+
+        _console.Dispose();
+    }
 }
 ```
 
@@ -758,6 +776,16 @@ _manager.OnParticipantLeft += (participant, reason) =>
     }
 };
 
+// A VoicePlayer plays on a character of the game, so clear them all when the game or the session ends.
+_manager.OnReturnedToLobby += ClearVoicePlayers;
+_manager.OnStateChanged += change =>
+{
+    if (change.Current == SessionState.Offline)
+    {
+        ClearVoicePlayers();
+    }
+};
+
 // Push to talk.
 public void SetTalking(bool talking)
 {
@@ -784,10 +812,19 @@ foreach (VoicePlayer player in _voicePlayers.Values)
 
 private void OnVoice(MessageContext context, ReadOnlySpan<byte> payload)
 {
-    if (!_voicePlayers.TryGetValue(context.Sender, out VoicePlayer player))
+    if (!_voicePlayers.TryGetValue(context.Sender, out VoicePlayer player) || player.Source == null)
     {
+        player?.Dispose(); // its character is gone, as after another level loaded
+        _voicePlayers.Remove(context.Sender);
+
         // An AudioSource on the speaker's character, which the game looks up.
-        player = new VoicePlayer(VoiceSourceOf(context.Sender), _voice.VoiceSampleRate);
+        AudioSource source = VoiceSourceOf(context.Sender);
+        if (source == null)
+        {
+            return; // no character, as when the voice arrives after the game ended
+        }
+
+        player = new VoicePlayer(source, _voice.VoiceSampleRate);
         _voicePlayers.Add(context.Sender, player);
     }
 
@@ -795,6 +832,16 @@ private void OnVoice(MessageContext context, ReadOnlySpan<byte> payload)
     {
         player.Write(samples);
     }
+}
+
+private void ClearVoicePlayers()
+{
+    foreach (VoicePlayer player in _voicePlayers.Values)
+    {
+        player.Dispose();
+    }
+
+    _voicePlayers.Clear();
 }
 ```
 - **State sync**: `StateSyncManager` (`Mu3Library.Multiplayer.Sync`) keeps game states the same on every player within a byte budget, so systems whose state changes every frame do not each send messages of their own. Each system decides what its state holds and how precisely it writes it, in a `SyncState` subclass or an `ISyncState` of its own, with a whole write and, if it overrides one, a write of what changed. The manager decides how much goes and when: every `StateSyncConfig.TickIntervalSeconds` (20 times a second by default) it gathers the states that changed into one message per player and delivery mode, and sends each player at most `MaxBytesPerTick` (512 by default). States that do not fit wait for a later tick, picked by their priority and by how long they waited, and a player who missed a change, joins during the game, or comes back to their slot gets the whole state. The host sends the states it owns, and a state a client owns, such as its own character, goes from that client to the host under the same budget and on to the other players. An unreliable state, the default, also goes whole every `FullStateIntervalSeconds` (1 by default), so a copy that lost an update catches up; a reliable one suits a state that changes now and then, such as a door. An interest filter lets the host send a state only to the players it picks, such as those close by. `TransformSync` syncs a transform's position and rotation, quantized, and moves each copy smoothly between the updates. The manager syncs while the game runs (`SessionState.InGame`); `CheckRateLimits` tells whether what a client sends fits the session's rate limits, which the manager also checks as each game starts and logs when they do not, and the Multiplayer Debugger shows what each tick sent each player.
@@ -811,6 +858,9 @@ _sync = new StateSyncManager(_manager, new StateSyncConfig(SyncMessage));
 // Once the game starts, every player registers the same states under the same IDs.
 _manager.OnGameStarted += startData =>
 {
+    // A player who comes back to their slot in the next game never heard the last one end.
+    ClearSyncedStates();
+
     _transforms.Add(new TransformSync(1, _boss.transform));
     _sync.Register(_transforms[_transforms.Count - 1]); // the host sends it
     foreach (Participant participant in _manager.Participants)
