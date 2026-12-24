@@ -5,8 +5,10 @@ namespace Mu3Library.Scene
 {
     public partial interface ISceneLoader
     {
+        /// <inheritdoc cref="PreloadSingleSceneWithAddressables"/>
         public UniTask<bool> PreloadSingleSceneWithAddressablesAsync(string key);
         public UniTask<bool> ActivateSingleSceneWithAddressablesAsync(string key);
+        /// <inheritdoc cref="LoadSingleSceneWithAddressables"/>
         public UniTask<bool> LoadSingleSceneWithAddressablesAsync(string key);
 
         public UniTask<bool> PreloadAdditiveSceneWithAddressablesAsync(string key);

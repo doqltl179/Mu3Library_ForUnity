@@ -26,6 +26,7 @@ namespace Mu3Library.Tests
     {
         private const double MaxSeconds = 10.0;
         private const int PendingFrames = 5;
+        private const string FailedPreloadMessage = "Test preload failed.";
         private const string EditorLocalePreference = "com.unity.localization-edit-locale";
 
         private LocalizationSettings _originalSettings;
@@ -56,7 +57,7 @@ namespace Mu3Library.Tests
             {
             }
 
-            public void Finish() => Complete(null, true, (string)null);
+            public void Finish(bool isSuccess) => Complete(null, isSuccess, isSuccess ? null : FailedPreloadMessage);
         }
 
         /// <summary>
@@ -89,11 +90,11 @@ namespace Mu3Library.Tests
                 _preload = Addressables.ResourceManager.StartOperation(_pending, default);
             }
 
-            public void Finish()
+            public void Finish(bool isSuccess = true)
             {
                 PendingOperation pending = _pending;
                 _pending = null;
-                pending?.Finish();
+                pending?.Finish(isSuccess);
             }
 
             public void Release()
@@ -230,6 +231,39 @@ namespace Mu3Library.Tests
                 EditorApplication.QueuePlayerLoopUpdate();
                 yield return null;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator Initialize_InitializationFails_StillCallsBack()
+        {
+            // The package logs the failed preload, and the manager logs the failed initialization.
+            LogAssert.ignoreFailingMessages = true;
+
+            // Selecting a locale starts the package's initialization again, which waits for the preload.
+            _stringDatabase.Hold();
+            LocalizationSettings.SelectedLocale = _japanese;
+
+            _manager.Dispose();
+            _manager = new LocalizationManager();
+            List<string> steps = new();
+            _manager.OnInitialized += () => steps.Add($"event {_manager.IsInitialized}");
+            _manager.Initialize(() => steps.Add($"callback {_manager.IsInitialized}"));
+            string resultError = null;
+            _manager.InitializeWithResult((isSuccess, error) =>
+            {
+                steps.Add($"result {isSuccess}");
+                resultError = error;
+            });
+            UniTask awaited = _manager.InitializeAsync();
+            Assert.IsTrue(_manager.IsInitializing, "The initialization waits for the preload.");
+
+            _stringDatabase.Finish(isSuccess: false);
+            yield return RunUntil(() => awaited.Status != UniTaskStatus.Pending, "InitializeAsync completed");
+
+            CollectionAssert.AreEqual(new[] { "event False", "callback False", "result False" }, steps);
+            StringAssert.Contains(FailedPreloadMessage, resultError);
+            Assert.AreEqual(resultError, _manager.InitializeError);
+            Assert.AreEqual(UniTaskStatus.Succeeded, awaited.Status, "InitializeAsync does not throw for a failed initialization.");
         }
 
         [UnityTest]

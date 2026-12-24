@@ -12,6 +12,7 @@ namespace Mu3Library.Scene
         ActivateAdditive,
         LoadAdditive,
         UnloadAdditive,
+        ReloadSingle,
     }
 
     public enum SceneCommandRejectReason

@@ -22,7 +22,7 @@ reviewed: 2026-10-09
 - The intent (issue, plan, or spec), the deployment context (who can reach the code, with what privileges), and the checks the author reported.
 
 ## Steps
-1. Fix the exact commits under review (`git log --oneline <base>..<head>`) and follow the rest of «Review Protocol» in [review.md](../../wiki/workflows/review.md).
+1. Fix the exact commits under review (`git log --oneline <base>..<head>`, with `<base>` per «Unit Range» in [git-workflow.md](../../wiki/workflows/git-workflow.md)) and follow the rest of «Review Protocol» in [review.md](../../wiki/workflows/review.md).
 2. List every trust boundary the diff touches: where data enters from a less-trusted party (users, network, files, other services, environment), where privilege changes, and where data leaves (responses, logs, third parties). Read the code on both sides of each boundary.
 3. Threat-model each boundary with STRIDE prompts: can an attacker spoof an identity, tamper with data, repudiate an action, disclose information, deny service, or elevate privilege? Record each plausible path as a candidate finding.
 4. Walk «Checklist» below against the diff and the candidate paths.

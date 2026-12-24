@@ -23,6 +23,7 @@ reviewed: 2026-10-09
 |---|---|---|
 | Current reasoning, scratch notes, temporary handoffs | Session context | The session |
 | Progress, decisions, and open risks of active work | Plan file in `.ai/tasks/` | Until the task closes |
+| The user's decision on a question an open issue asks | That issue, per «Recorded Decisions» in [issues-and-prs.md](../workflows/issues-and-prs.md) | Until the user changes it |
 | Idea proposals, defer records, and their reference files | `.ai/tasks/ideas/` in the main checkout, per «Location» in [idea-records.md](../workflows/idea-records.md) | Until the user deletes them |
 | A durable project fact (architecture, domain terms, local convention) | A page in `.ai/project/wiki/` | Until it stops being true |
 | A project parameter (commands, branches, languages, roles) | `.ai/project/profile.toml` | Until changed |

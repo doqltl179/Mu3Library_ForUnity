@@ -12,7 +12,7 @@ description: "Improve performance by measurement: define the metric, workload, a
 
 ## Do Not Use When
 - The output is wrong → `bug-diagnose`.
-- Restructuring with no performance target → `refactor-safely`.
+- Restructuring whose goal is not speed or resource use → `refactor-safely`. A performance goal without a target stays here: step 1 settles the target.
 - The fix is a newer runtime or library version → `dependency-upgrade`, then measure here.
 
 ## Inputs

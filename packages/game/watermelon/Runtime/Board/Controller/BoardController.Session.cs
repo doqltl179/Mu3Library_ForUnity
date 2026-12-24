@@ -213,7 +213,8 @@ namespace Mu3Library.Game.WatermelonGame.Board
                 return;
             }
 
-            _boardArea.CalculateBounds();
+            // The screen can have changed since the board was fitted.
+            _boardArea.FitOrCalculateBounds();
 
             if (snapshot != null)
             {

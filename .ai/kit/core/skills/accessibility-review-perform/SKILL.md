@@ -22,7 +22,7 @@ reviewed: 2026-10-09
 - `commands.run`, `commands.e2e`, and `commands.lint` from the profile, when set.
 
 ## Steps
-1. Run the review under «Review Protocol» in [review.md](../../wiki/workflows/review.md), against exact commit IDs from `git log --oneline <base>..<head>`.
+1. Run the review under «Review Protocol» in [review.md](../../wiki/workflows/review.md), against exact commit IDs from `git log --oneline <base>..<head>`, with `<base>` per «Unit Range» in [git-workflow.md](../../wiki/workflows/git-workflow.md).
 2. List each changed UI surface from the diff: screens, components, and their states (default, hover, focus, disabled, loading, empty, error), plus every input method affected (pointer, touch, keyboard, switch, screen reader, voice).
 3. Run the automated accessibility checks the project already has, for example a lint rule set in `commands.lint` or accessibility assertions in `commands.e2e`. Quote their output per «Evidence Format» in [verification.md](../../wiki/workflows/verification.md).
 4. Walk «Checklist» below for each surface by reading the code. When `commands.run` is set, also exercise the running UI with the keyboard and the platform screen reader. Automated checkers detect only a minority of issues, so never approve on their results alone.

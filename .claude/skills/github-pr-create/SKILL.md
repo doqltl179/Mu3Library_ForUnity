@@ -16,17 +16,17 @@ description: "Open a pull request for a finished task branch: confirm branch sta
 - Responding to review comments on an existing pull request → `github-pr-review-respond`.
 
 ## Inputs
-- The task branch name and its base (`policy.integration_branch` in the profile).
+- The task branch name and its base per «Pull Request Targets» in [issues-and-prs.md](.ai/kit/core/wiki/workflows/issues-and-prs.md): `policy.integration_branch` in the profile, except for an urgent fix.
 - The unit's issue number (required when `policy.issue_first` is on) and any other linked issues.
 - Verification commands and their results from this task.
 
 ## Steps
 1. Work inside the unit's worktree. Confirm the branch matches «Branch Policy» in [git-workflow.md](.ai/kit/core/wiki/workflows/git-workflow.md), is not a protected branch, and that head and base fit «Pull Request Targets» in [issues-and-prs.md](.ai/kit/core/wiki/workflows/issues-and-prs.md).
-2. Confirm the working tree is clean and the branch contains only this unit's commits: `git status --short` and `git log --oneline <base>..HEAD`.
+2. Confirm the working tree is clean (`git status --short`) and the branch contains only this unit's commits, per «Unit Range» in git-workflow.md: `git fetch origin`, then `git log --oneline origin/<base>..HEAD`; for a stacked unit whose predecessor has not merged, `<predecessor>..HEAD` («Stacked Units» in [concurrency.md](.ai/kit/core/wiki/operating-model/concurrency.md)).
 3. Push the branch with upstream tracking if it is not pushed yet: `git push -u origin <branch>`.
 4. Compose the title and body per «Pull Request Body» in [issues-and-prs.md](.ai/kit/core/wiki/workflows/issues-and-prs.md), in the language set by `project.language`.
 5. Link issues per «Linking Issues» and choose labels per «Labels» on the same page, from those the repository has.
-6. Create the pull request: `gh pr create --base <base> --head <branch> --title "<title>" --body-file <file>` plus `--label` flags. Write the body to a temporary file to preserve formatting.
+6. Create the pull request: `gh pr create --base <base> --head <branch> --title "<title>" --body-file <file>` plus `--label` flags. Write the body to a temporary file to preserve formatting. For a stacked unit whose predecessor has not merged, that one's pull request must be open first; afterwards bring its body up to «Pull Request Body» as well: read it with `gh pr view <its number> --json body --jq .body`, then `gh pr edit <its number> --body-file <file>`.
 7. Check mergeability per «Mergeability Check»: `gh pr view <number> --json mergeable,mergeStateStatus`. On conflict, run `git-conflict-resolve`, re-verify, and push.
 8. Register leftover work as issues per «Leftovers Become Issues» with `github-issue-create`.
 

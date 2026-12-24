@@ -25,7 +25,7 @@ reviewed: 2026-10-09
 
 ## Steps
 1. Search for an existing owner per rule 3 of «Rules» in [ssot.md](../../wiki/principles/ssot.md): `rg` the key terms over the core wiki and `.ai/project/wiki/`, then read the section indexes. If a page owns the question, stop and run `kit-page-update`.
-2. For a core page, choose the section per «Placement» in [page-spec.md](../../wiki/authoring/page-spec.md); a new section goes to `role-governor` first, as that section requires.
+2. For a core page, choose the section per «Placement» in [page-spec.md](../../wiki/authoring/page-spec.md); a new section, or a page under `core/wiki/principles/`, whose rules are invariants, goes to `role-governor` first, per «Choosing Gates» in [review.md](../../wiki/workflows/review.md).
 3. Scaffold a core page with `agentkit.py new page <section>/<name> --core`, or a project page with `agentkit.py new page <name>`.
 4. Write frontmatter and body per [page-spec.md](../../wiki/authoring/page-spec.md); a project page also follows «Project Wiki» there. Phrase it per [agent-first-writing.md](../../wiki/principles/agent-first-writing.md).
 5. Set `volatility` per «Metadata» in [freshness-policy.md](../../wiki/evolution/freshness-policy.md), on a project page only together with `reviewed` and only when the project wants the page reviewed on a schedule, and list `sources` for a volatile page. Tag scaffold rules per «Rule Types» in ssot.md.

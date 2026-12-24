@@ -15,7 +15,9 @@ Up to Base 0.28.0, `AddressablesManager`, the `Mu3Library.Addressable.Data` type
 
 ## Usage
 
-Initialize the manager once: the callback of `Initialize` runs once Addressables has initialized, and the result callback of `InitializeWithResult` once the initialization has succeeded or failed, each at once when Addressables already has. Load all assets resolved by a key into a `Dictionary<string, T>` indexed by the matching resource location's `PrimaryKey`. `PrimaryKey` values must be non-empty and unique; otherwise the load operation fails.
+Initialize the manager once. The callback of `Initialize` runs once the initialization is over, whether it succeeded or failed, and at once when it has already succeeded. Read `IsInitialized` in it before loading anything, or call `InitializeWithResult`, whose callback receives the result and the error message. `OnInitialized` also comes after a failure, and with UniTask installed an awaited `InitializeAsync` does not throw for one, so read `IsInitialized` there too.
+
+Load all assets resolved by a key into a `Dictionary<string, T>` indexed by the matching resource location's `PrimaryKey`. `PrimaryKey` values must be non-empty and unique; otherwise the load operation fails.
 
 ```csharp
 [Inject] private IAddressablesManager _addressablesManager;

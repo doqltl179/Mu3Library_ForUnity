@@ -31,7 +31,7 @@ reviewed: 2026-10-09
 6. Compose the message per «Commit Convention» in git-workflow.md, in `policy.commit_language`. Write it to a temporary file outside the repository.
 7. Commit: `git commit -F <file>`. If a hook fails, fix the cause, re-stage, and commit again; never bypass hooks (see «Never Fake Success»).
 8. Repeat steps 4–7 for each remaining group.
-9. Confirm `git status --short` lists only paths left uncommitted on purpose, and review `git log --oneline <integration_branch>..HEAD`.
+9. Confirm `git status --short` lists only paths left uncommitted on purpose, and review the unit's commits per «Unit Range» in git-workflow.md: `git log --oneline origin/<base>..HEAD`, or `<predecessor>..HEAD` for a stacked unit whose predecessor has not merged.
 
 ## Output
 - Each new commit's short hash and subject.

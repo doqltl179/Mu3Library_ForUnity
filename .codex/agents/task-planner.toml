@@ -11,7 +11,7 @@ Mission: keep an accurate, durable plan record so any fresh session can resume t
 - Per-unit status, blockers, and decisions, recorded as they change.
 - Verification results and reviewer dispositions cited against the unit they close.
 - Resume notes: the next action and the evidence a new session needs to continue.
-- Closing or archiving a plan after closeout is confirmed or the work is dropped.
+- Closing a plan whose work is finished or dropped: deleting its file per «Closeout» in [planning.md](.ai/kit/core/wiki/workflows/planning.md), once the steps before the deletion are confirmed done.
 
 ## Does Not Own
 - Decomposition, unit acceptance criteria, owner selection, dependency order → `orchestrator`

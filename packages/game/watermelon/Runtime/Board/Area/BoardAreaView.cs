@@ -134,6 +134,17 @@ namespace Mu3Library.Game.WatermelonGame.Board.Area
         /// </summary>
         /// <returns>True when the board transform was updated, the caller has to recalculate the bounds.</returns>
         public bool Fit(Camera cam, Sprite sprite, Vector4 viewportPadding)
+            => Fit(cam, sprite, viewportPadding, new Vector2(0.5f, 0.5f));
+
+        /// <summary>
+        /// Scales the board so the sprite fills the padded camera viewport, and places it there.
+        /// </summary>
+        /// <param name="pivot">
+        /// Where the board sits in the room the viewport leaves beside it, as in
+        /// <br/> <see cref="BoardAreaBoundsCalculator.TryCalculate"/>, so the sprite covers the calculated rectangle.
+        /// </param>
+        /// <returns>True when the board transform was updated, the caller has to recalculate the bounds.</returns>
+        public bool Fit(Camera cam, Sprite sprite, Vector4 viewportPadding, Vector2 pivot)
         {
             if (_board == null || _boardRenderer == null || sprite == null || !cam.IsReady())
             {
@@ -174,12 +185,17 @@ namespace Mu3Library.Game.WatermelonGame.Board.Area
             Vector3 localScale = _board.localScale;
             _board.localScale = new Vector3(fitScale, fitScale, localScale.z);
 
-            Vector3 viewportCenter = cam.ViewportToWorldPoint(new Vector3(
-                (left + right) * 0.5f,
-                (bottom + top) * 0.5f,
+            // The sprite fills the viewport on one axis, and the pivot moves it in the room left on the other.
+            Vector2 pivotOffset = BoardAreaGeometry.Clamp01(pivot) - new Vector2(0.5f, 0.5f);
+            float freeWidth = (right - left) * (1f - spriteSize.x * fitScale / viewportWidth);
+            float freeHeight = (top - bottom) * (1f - spriteSize.y * fitScale / viewportHeight);
+
+            Vector3 boardCenter = cam.ViewportToWorldPoint(new Vector3(
+                (left + right) * 0.5f + freeWidth * pivotOffset.x,
+                (bottom + top) * 0.5f + freeHeight * pivotOffset.y,
                 distance));
-            _board.SetPositionAndRotation(viewportCenter, cam.transform.rotation);
-            _board.position += viewportCenter - _boardRenderer.bounds.center;
+            _board.SetPositionAndRotation(boardCenter, cam.transform.rotation);
+            _board.position += boardCenter - _boardRenderer.bounds.center;
 
             return true;
         }

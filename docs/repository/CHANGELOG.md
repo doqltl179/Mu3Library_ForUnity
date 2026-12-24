@@ -7,6 +7,20 @@ Package release notes remain in:
 - `docs/changelog/CHANGELOG.ko.md`
 - `docs/changelog/CHANGELOG.ja.md`
 
+## 2026-12-24 (agentkit 2.0.0)
+
+### Changed
+- Updated agentkit from 1.4.2 to 2.0.0 (#667). The release is major because the render target `cursor` is now `grok`; this repository renders neither, so nothing here depends on that name.
+- The kit's rules for work folders moved from «Work Folders» in `git-workflow.md` to a page of their own, `work-folders.md`, and `.ai/project/wiki/overview.md` now links «Location» there. The rules are the same except for deletion: on Windows, an agent clears the junctions in a work folder or worktree, always in PowerShell, before it deletes it, since `git worktree remove` in Git for Windows before 2.54 deletes the files a junction points to outside the worktree, and `rm -rf` in Git Bash does so for a junction whose target is a volume path; it asks the user when the folder's path holds `$`, a backtick, or a quote. `tools/README.md` is corrected to match: «Worktree Removal» said that Git stops at every junction, and «Unity Project Configs» called `rm -rf` safe for every junction. `overview.md` names the step before every `git worktree remove`.
+- «Stacked Units» in the kit's `concurrency.md` now says how a unit starts on another unit's unmerged branch, what its range is, and that the unit below merges with a merge commit. «Unit Range» in `git-workflow.md` compares a unit with the fetched `origin/<base>`, never with the local branch. A change is committed before its review, and findings are fixed in new commits. A stacked unit always gets a worktree of its own, so `work-issues` no longer asks whether it may start in the same checkout.
+- «Code From Someone Else's Fork» in the kit's `integrity.md` is new: an agent reads a fork's pull request before any checkout and asks the user before it checks out or runs that code, and the approval covers only the commit it names.
+- Triage groups open issues by their next step (`decide`, `confirm`, `act`, or `wait`), and a decision the user makes on an open issue goes at the top of its body.
+- `agentkit.py check` now reports a profile value of the wrong type or outside the listed ones, a key the kit does not read, frontmatter it cannot read, a duplicate agent or skill name, and a file added under `.ai/kit/`. It found none of these here.
+- Two generated skills are new, `document-import` and `document-change-analyze`, for documents maintained outside a repository. The skill `github-issue-board` stays off, as the kit ships it.
+
+### What an existing checkout needs
+- Nothing.
+
 ## 2026-12-06 (agentkit 1.4.2)
 
 ### Changed

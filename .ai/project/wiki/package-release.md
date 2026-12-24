@@ -50,13 +50,14 @@ https://github.com/doqltl179/Mu3Library_ForUnity.git?path=<package folder>#<tag>
 ```
 
 - In the same release commit, point the package's URL under «Option 1: Package Manager (Git URL)» in `README.md` and `docs/readme/README.{ko,ja}.md` at the new tag. These URLs are the only version strings the READMEs carry: the versions themselves stay in each `package.json` and the release notes in `CHANGELOG.md`, so a README section never repeats a version number.
+- The `Mu3Library/Update Package` menu derives the folder and the tag from the package name (`packages/base/Editor/Utility/PackageRelease.cs`): `com.github.doqltl179.mu3library.game.watermelon` is in `packages/game/watermelon` and tagged `game/watermelon/vX.Y.Z`. Keep a package's folder and tags in that form, and give a new package its menu item in `PackageUpdater.cs` there.
 - A package README that shows install URLs (Watermelon Game) writes them with version placeholders and links to the root README, so a release leaves it unchanged.
 - The first release of a package that no release has shipped yet, such as one split out of Base ([package-split.md](package-split.md)), adds its URL there in place of the sentence that it ships with the next release, and drops that wording from the package list at the end of the root READMEs, from Base's README, and from «Installation» in the package's own README, which then sends the reader to the root README for the URL.
 - The first release of a package from `packages/<name>` also changes `?path=` in its URLs, in the root READMEs and in the Watermelon Game README, from the former `Mu3Library_*` folder to that folder; a tag released before keeps the folder its tree holds.
 
 ## Dependency Versions
 
-- A package names the lowest version of another Mu3Library package that it works with. URP names Base 0.25.0. Watermelon Game names Base 0.33.0, the first Base whose `IAudioManager` has the `StopBgmPlaylist(AudioClip[])` its board stops only its own BGM with (#632); Watermelon Game 0.7.0 fails to compile with CS0012 against Base 0.29.0, so the two update together.
+- A package names the lowest version of another Mu3Library package that it works with. Watermelon Game names Base 0.33.0, the first Base whose `IAudioManager` has the `StopBgmPlaylist(AudioClip[])` its board stops only its own BGM with (#632); Watermelon Game 0.7.0 fails to compile with CS0012 against Base 0.29.0, so the two update together.
 - The release that first ships a package split out of Base checks each `dependencies` entry of its `package.json`: Base at the version this release gives Base, the first without the moved code, and each Unity SDK at the version the `unity` floor bundles ([package-split.md](package-split.md) «Dependencies»). Correct an entry that names another version in the release commit, before the tag.
 
 ## GitHub Release

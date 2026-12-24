@@ -1,5 +1,5 @@
 ---
-owns: "Installing, adopting, updating, and removing the kit in a project, and the resulting layout"
+owns: "Installing, adopting, updating, and removing the kit in a project, the resulting layout, and the folder to start a session in"
 volatility: evolving
 reviewed: 2026-10-09
 ---
@@ -9,7 +9,8 @@ reviewed: 2026-10-09
 ## When
 
 - adding the kit to a project, or a project already has hand-written agent instruction files,
-- updating or removing the kit.
+- updating or removing the kit,
+- starting an AI tool in an installed project from a script, a CI job, or a subfolder.
 
 ## Route Away When
 
@@ -44,9 +45,19 @@ The kit is copied, not linked as a Git submodule: tools load instruction files f
   .ai/kit/                     the kit, read-only
   .ai/project/                 the overlay, owned by the project
   .ai/generated/               catalog and manifest, generated
-  .ai/tasks/                   plans and idea records, not committed
+  .ai/tasks/                   plans, idea records, and the issue board, not committed
   .worktrees/                  unit worktrees («Worktrees» in git-workflow.md), not committed
 ```
+
+## Start At The Project Root
+
+Start an AI tool in the project root, the folder that holds the generated `AGENTS.md`; in a unit's worktree, that is the worktree's root. A script or CI job changes to that folder before it runs `claude -p`. Why: the paths in the generated agent files are relative to the root, and Claude Code started in a subfolder leaves `AGENTS.md` out until the user approves the import, which `claude -p` cannot ask for («Tool Notes» in [tool-adapters.md](tool-adapters.md)).
+
+When a Claude Code session has to start in a subfolder:
+
+1. Start an interactive terminal session there once and choose «Yes, allow external imports»; «No» is preselected. Later `claude -p` runs then need no further approval.
+2. To undo a «No», open `/config` in a session started in the subfolder, select «External CLAUDE.md includes», choose «Yes, allow external imports», and start a new session: the one you changed it in still runs without `AGENTS.md`.
+3. Run `claude -p "<prompt>" --add-dir <project root>`, with the prompt before the option, which otherwise takes the prompt as another folder. Without the option, the default permissions refuse to read the kit's pages, which lie outside the subfolder. The option does not replace the approval.
 
 ## Editor Settings
 
@@ -71,7 +82,7 @@ Files that an `update` rewrote before the section existed already hold LF, but `
 
 Instruction files the kit did not generate keep being loaded by the tools next to the kit's files. Two cases need adoption:
 
-- `sync` refuses to overwrite a hand-written file at a generated path (`AGENTS.md`, `CLAUDE.md`, a tool file); install then exits with code 2.
+- `sync` refuses to overwrite a hand-written file at a generated path (`AGENTS.md`, `CLAUDE.md`, a tool file), also when it replaced a file `sync` had generated; `sync`, install, and update then exit with code 2, update after it replaced `.ai/kit/`. A file counts as hand-written when it holds text but not the `agentkit:generated` mark. A skill's supporting files are rendered without the mark: at a path `sync` has not generated before, one that differs from what `sync` would write counts as hand-written, and after that the skill's `SKILL.md` decides. `.ai/generated/manifest.json` lists the paths `sync` generated; when it cannot be read, `sync` and `check` stop with an error that says how to restore it. Files that Python, an operating system, or an editor leaves in a skill's folder, such as `__pycache__/`, are neither rendered nor reported. When the profile no longer renders that path, `sync` keeps the hand-written file and reports it as in the next case.
 - `sync` and `check` report an unmanaged instruction file elsewhere (for example path-scoped instructions, prompt files, or slash commands); the scanned locations are in «Unmanaged Instruction Files» in [tool-adapters.md](tool-adapters.md).
 
 For each file:
@@ -92,8 +103,19 @@ python .ai/kit/tools/agentkit.py update [--from <kit-repo-url-or-path>] [--ref <
 - From a git URL without `--ref`, the update installs the latest release tag (`vX.Y.Z`), never an unreleased branch; it stops when the source has no release tag. Pass `--ref` to choose a tag or branch explicitly.
 - From a local checkout, the update copies that checkout as it is; check out the wanted version there first (`--ref` is refused).
 
-The update refuses to run when kit files were edited locally, replaces `.ai/kit/`, prints the «Line Endings» lines `.gitattributes` lacks, prints the profile keys the new defaults affect («Profile» in [project-overlay.md](project-overlay.md)), prints the changelog since the installed version, oldest version first, and runs `sync`. Apply every migration step it prints, in the order «Migration Notes» in [versioning.md](../evolution/versioning.md) sets.
+The update refuses to run when files in `.ai/kit/` were edited, removed, or added locally, replaces `.ai/kit/`, prints the «Line Endings» lines `.gitattributes` lacks, prints the profile keys the new defaults affect («Profile» in [project-overlay.md](project-overlay.md)), prints the changelog since the installed version, oldest version first, and runs `sync`. Apply every migration step it prints, in the order «Migration Notes» in [versioning.md](../evolution/versioning.md) sets.
 
 ## Remove
 
-Delete `.ai/kit/`, `.ai/generated/`, and every file listed in `.ai/generated/manifest.json` (confirm the list with the user first), then decide whether `.ai/project/` stays as plain project documentation.
+Removing the kit is a unit like any other. Confirm the list of what goes with the user first, then:
+
+1. Finish the other open units and clean them up with `git-worktree-cleanup`, and settle with the user what is still needed from `.ai/tasks/`. Why first: step 3 deletes the skill, and step 2 stops ignoring these folders.
+2. Take out the lines the installation added to the project's own files, and no others. Find them by their text: a line the project added itself because `update` asked for it stands outside the agentkit comment, and a later project line may stand under it.
+   - `.gitignore`: `.ai/tasks/`, `<policy.worktree_root>/`, and the comment `# agentkit working records and per-unit worktrees`.
+   - `.gitattributes`: each `<path> text=auto eol=lf` line for a path of «Line Endings», and the comment that starts with `# agentkit:`.
+   - `.editorconfig`, when «Editor Settings» added a section: its two comment lines, the first starting with `# agentkit:`, its `[{.ai/**,…}]` header, and `charset = utf-8` below it.
+   - CI: the step that runs `agentkit.py check`, when the project added it.
+3. Delete every file listed in `.ai/generated/manifest.json`, then `.ai/generated/` and `.ai/kit/`. The rest of this unit still follows the kit: read its pages and skills from the main checkout, or with `git show <integration_branch>:<path>` when the unit has no worktree.
+4. Decide whether `.ai/project/` stays as plain project documentation.
+
+After this unit merges, no skill is left to clean it up, so read step 6 of `git-worktree-cleanup` and the section it links before the merge. Then remove the unit's own worktree as that step says, bring the main checkout up to date (`git switch <integration_branch>`, `git pull --ff-only`), and only then delete its branch with `git branch -d <branch>`, which refuses while the main checkout lacks the merge.

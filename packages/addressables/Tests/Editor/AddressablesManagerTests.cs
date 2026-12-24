@@ -499,6 +499,29 @@ namespace Mu3Library.Tests
             AssertNoHandleErrors();
         }
 
+        [UnityTest]
+        public IEnumerator Initialize_InitializationFails_StillCallsBack()
+        {
+            yield return InitializeManager();
+
+            // Addressables logs the failed operation, and the manager logs the failed initialization.
+            LogAssert.ignoreFailingMessages = true;
+
+            PendingInitialization initialization = PendingInitialization.Start();
+            AddressablesManager manager = CreateManager(() => initialization.OperationHandle);
+            List<string> steps = new();
+            manager.OnInitialized += () => steps.Add($"event {manager.IsInitialized}");
+            manager.Initialize(() => steps.Add($"callback {manager.IsInitialized}"));
+            manager.InitializeWithResult((isSuccess, error) => steps.Add($"result {isSuccess} {error}"));
+            UniTask awaited = manager.InitializeAsync();
+
+            initialization.Finish(isSuccess: false);
+            yield return RunUntil(() => awaited.Status != UniTaskStatus.Pending, "InitializeAsync completed");
+
+            CollectionAssert.AreEqual(new[] { "event False", "callback False", $"result False {FailedInitializationMessage}" }, steps);
+            Assert.AreEqual(UniTaskStatus.Succeeded, awaited.Status, "InitializeAsync does not throw for a failed initialization.");
+        }
+
         [Test]
         public void Initialize_InitializeAsyncThrows_LeavesNoInitializationRunning()
         {

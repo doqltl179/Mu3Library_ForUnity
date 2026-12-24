@@ -30,11 +30,14 @@ One row per concept, one column per language of the localized copies («Human-Fa
 | drag, canceled drag | A press the Watermelon Game board follows from where it starts to where it is released, and one taken away before it is released (input disabled, application focus lost or paused, touch lost or canceled by the system, mouse disconnected or reset by the Input System), which drops nothing | 드래그, 취소된 드래그 | ドラッグ、キャンセルされたドラッグ |
 | merge | Two board items of one entry turning into the next one | 병합 | 合成 |
 | item pool | The pool a board item goes back to when it leaves the board | 아이템 풀 | アイテムプール |
+| board picture, touch area, pivot | The sprite of a `BoardArea` as the player sees it, the area where a press counts, and `BoardArea.Pivot` in prose | 보드 그림, 터치 영역, 피벗 | ボードの画像、タッチ領域、ピボット |
 | item entry | One element of the `BoardItemsConfig` catalog, the entry an item index is made from | 아이템 항목 | アイテムエントリ |
 | spawn bag, stage | The weighted bag of item indices `BoardItemSpawnRule` draws from, and the spawn-count range whose weights fill it | 스폰 가방, 단계 | スポーンバッグ、ステージ |
 | snapshot | A saved board, `BoardSnapshot` | 스냅샷 | スナップショット |
 | screen effect | A full-screen render pass of the URP package (Grayscale, GaussianBlur, DepthOutline, Shake) driven through `ScreenEffectManager` | 스크린 이펙트 | スクリーンエフェクト |
+| camera stack, base camera, single camera | URP cameras that draw one image together, the first one of such a stack, and a camera with no stack | 카메라 스택, 베이스 카메라, 단독 카메라 | カメラスタック、ベースカメラ、単独のカメラ |
 | player build, player | A standalone build of a project and the application it produces, as opposed to the Editor | 플레이어 빌드, 플레이어 | プレイヤービルド、プレイヤー |
+| build target | The platform the editor builds for | 빌드 타깃 | ビルドターゲット |
 | Managed Stripping Level | The Player Settings option that sets how much unused managed code a build removes: Disabled, Minimal, Low, Medium, High | = | = |
 | Unity linker | The build tool (UnityLinker) that removes unused managed code, and that link.xml files instruct | Unity 링커 | Unity リンカー |
 | script assembly, precompiled assembly | An assembly Unity compiles from scripts (an assembly definition or `Assembly-CSharp`), and a managed DLL added to a project as a plug-in | 스크립트 어셈블리, 사전 컴파일된 어셈블리 | スクリプトアセンブリ、プリコンパイル済みアセンブリ |
@@ -61,6 +64,7 @@ One row per concept, one column per language of the localized copies («Human-Fa
 | input module | The `BaseInputModule` on an `EventSystem` that turns device input into UI events, such as `StandaloneInputModule` and `InputSystemUIInputModule` | 입력 모듈 | 入力モジュール |
 | drawer, drawer list | A section of a `Mu3Window` editor window (`Mu3WindowDrawer`), and the `DrawerListDrawer` asset that lists the drawers a window shows | 드로어, 드로어 목록 | ドロワー、ドロワーリスト |
 | embedded package, local package | A package in the project's `Packages/` folder, and one a manifest references as a folder with `file:`; both can be changed, unlike a Git, registry, or tarball install | 임베디드 패키지, 로컬 패키지 | 埋め込みパッケージ、ローカルパッケージ |
+| release tag | The Git tag of one package release, such as `base/v0.34.0` | 릴리스 태그 | リリースタグ |
 | load phase | A wait the host of a multiplayer game begins within the game with `BeginLoadPhase`, after which every player loads and reports again, as after `StartGame` | 로드 단계 | ロードフェーズ |
 | voice, speaker | A player's voice in a multiplayer session, which `IVoiceBackend` records and decodes and `VoicePlayer` plays, and the player whose voice plays | 음성, 화자 | ボイス、話者 |
 | relay filter | The host's per-message, per-player filter set with `SetRelayFilter` that decides who receives a relayed message | 중계 필터 | 中継フィルター |
@@ -83,6 +87,8 @@ One row per concept, one column per language of the localized copies («Human-Fa
 | Development Build, Steam Cloud, Steam Remote Storage | The Unity build option and Steam feature names | = | = |
 | data version, migration | A save section's `Version`, and the `Migrate` step that brings data saved with an older one up to it | 데이터 버전, 마이그레이션 | データバージョン、移行 |
 | additive scene | A scene loaded beside the current ones, as opposed to a single scene | additive 씬 | additive シーン |
+| single scene | A scene whose load replaces the scenes that are loaded (`LoadSingleScene`), as opposed to an additive scene | single 씬 | single シーン |
+| loading screen | A screen a game shows while a scene loads | 로딩 화면 | ローディング画面 |
 | preload, activate (a scene) | Loading a scene up to the point where Unity holds it back (`PreloadAdditiveScene`), and letting it in (`ActivateAdditiveScene`) | 프리로드, 활성화 | プリロード、アクティブ化 |
 | sorting layer, sorting order | The `Canvas` settings that decide which window is in front; a bare "order" in the source stays `order` | = | = |
 | popup | A window opened over another one, such as a menu | 팝업 | ポップアップ |

@@ -43,7 +43,7 @@ Why: a duplicated fact drifts, because only one copy gets fixed, and an agent th
 | Project facts and parameters | `.ai/project/profile.toml` and `.ai/project/wiki/` |
 | Profile keys and their defaults | [profile.toml template](../../templates/project/profile.toml) |
 | Tool file formats (which files each AI tool reads) | The adapter table in `tools/agentkit.py`, rendered into [tool-adapters.md](../integration/tool-adapters.md) |
-| Departments, skill categories, stack kinds, review cadence, line budgets | The marked table on their owning page, parsed by `agentkit.py` |
+| Departments, skill categories, stack kinds, review cadence, line budgets, the tech radar's watchlist | The marked table on their owning page, parsed by `agentkit.py` |
 
 ## Generated vs Authored
 

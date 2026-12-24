@@ -1,8 +1,8 @@
 {
     "name": "com.github.doqltl179.mu3library.urp",
-    "version": "0.5.1",
+    "version": "0.6.0",
     "displayName": "Mu3 Library URP",
-    "description": "URP (Universal Render Pipeline) extensions for Mu3Library. Requires com.github.doqltl179.mu3library.base and com.unity.render-pipelines.universal.",
+    "description": "URP (Universal Render Pipeline) extensions for Mu3Library: screen effects and camera stack helpers. Requires com.unity.render-pipelines.universal and no other Mu3Library package.",
     "unity": "6000.3",
     "documentationUrl": "https://github.com/doqltl179/Mu3Library_ForUnity/blob/main/README.md",
     "changelogUrl": "https://github.com/doqltl179/Mu3Library_ForUnity/blob/main/CHANGELOG.md",
@@ -18,7 +18,6 @@
         "Rendering"
     ],
     "dependencies": {
-        "com.github.doqltl179.mu3library.base": "0.25.0",
         "com.unity.render-pipelines.universal": "17.3.0"
     }
 }

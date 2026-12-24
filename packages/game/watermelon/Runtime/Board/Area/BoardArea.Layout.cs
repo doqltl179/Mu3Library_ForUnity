@@ -47,7 +47,7 @@ namespace Mu3Library.Game.WatermelonGame.Board
         {
             if (Camera.main != null)
             {
-                CalculateBounds();
+                FitOrCalculateBounds();
             }
 
             _inputRelay.Enable();
@@ -68,14 +68,7 @@ namespace Mu3Library.Game.WatermelonGame.Board
             => Fit(Camera.main, sprite);
 
         public void Fit(Camera cam, Sprite sprite)
-        {
-            if (!_view.Fit(cam, sprite, Clamp01(_viewportPadding)))
-            {
-                return;
-            }
-
-            CalculateBounds(cam);
-        }
+            => TryFit(cam, sprite);
 
         public void SetBoardImage(Sprite boardSprite)
         {
@@ -224,6 +217,30 @@ namespace Mu3Library.Game.WatermelonGame.Board
             _view.SetSpawnGuideLine(_view.SpawnGuideLineSprite, bounds);
         }
         #endregion
+
+        /// <summary>
+        /// Lays the board out for the screen as it is now, the picture together with the walls and the
+        /// <br/> touch area. A board without a picture to fit gets its rectangle alone.
+        /// </summary>
+        internal void FitOrCalculateBounds()
+        {
+            Camera cam = Camera.main;
+            if (!TryFit(cam, _view.BoardSprite))
+            {
+                CalculateBounds(cam);
+            }
+        }
+
+        private bool TryFit(Camera cam, Sprite sprite)
+        {
+            if (!_view.Fit(cam, sprite, Clamp01(_viewportPadding), Clamp01(_pivot)))
+            {
+                return false;
+            }
+
+            CalculateBounds(cam);
+            return true;
+        }
 
         private BoardAreaInputRelay CreateInputRelay()
         {

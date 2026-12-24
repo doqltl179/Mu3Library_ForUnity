@@ -8,6 +8,13 @@ namespace Mu3Library.Scene
 {
     public partial class SceneLoader
     {
+        private partial class SceneOperation
+        {
+            // How a single scene was loaded by its asset path, null for the other loads.
+            public string AssetPath;
+            public LocalPhysicsMode PhysicsMode;
+        }
+
         public bool IsSceneLoadedAsAdditiveWithAssetPath(string assetPath)
         {
             string sceneName = System.IO.Path.GetFileNameWithoutExtension(assetPath);
@@ -75,6 +82,16 @@ namespace Mu3Library.Scene
                 return gate.Result;
             }
 
+            StartSingleSceneLoadWithAssetPath(sceneName, assetPath, physicsMode, autoActivate);
+            return true;
+        }
+
+        private void StartSingleSceneLoadWithAssetPath(
+            string sceneName,
+            string assetPath,
+            LocalPhysicsMode physicsMode,
+            bool autoActivate)
+        {
             Debug.Log($"Editor single scene preload start. sceneName: {sceneName}");
 
             LoadSceneParameters parameters = new LoadSceneParameters(LoadSceneMode.Single, physicsMode);
@@ -82,8 +99,9 @@ namespace Mu3Library.Scene
             ao.allowSceneActivation = false;
 
             _singleSceneOperation = CreateLoadOperation(sceneName, ao, isAdditive: false, autoActivate: autoActivate);
+            _singleSceneOperation.AssetPath = assetPath;
+            _singleSceneOperation.PhysicsMode = physicsMode;
             EmitStatusChanged(_singleSceneOperation, force: true);
-            return true;
         }
 
         private bool TryActivateSingleSceneWithAssetPath(string assetPath)

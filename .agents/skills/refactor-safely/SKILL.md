@@ -26,7 +26,7 @@ description: "Restructure code without changing its behavior: pin current behavi
 3. Split the refactor into small steps, each one mechanical transformation (for example: extract a function, then move it, then rename it). A step that renames, moves, or removes a public interface follows «Compatibility» in [code-changes.md](.ai/kit/core/wiki/workflows/code-changes.md); generated output changes only through its source per «Generated Code» there.
 4. For each step: apply it, run `commands.typecheck`, `commands.lint`, and `commands.test` (report any that are empty), then commit with `git-commit`. On failure, undo this step's edits and split it smaller.
 5. Change no behavior. When you find a bug or want a behavior change, keep the current behavior and record it for a separate unit: `bug-diagnose` after the refactor, or `github-issue-create` per «Leftovers Become Issues» in [issues-and-prs.md](.ai/kit/core/wiki/workflows/issues-and-prs.md).
-6. Review the whole diff: `git diff <integration_branch>...HEAD`. Confirm no existing test assertion changed; a changed assertion means a behavior change.
+6. Review the whole diff per «Unit Range» in [git-workflow.md](.ai/kit/core/wiki/workflows/git-workflow.md): `git fetch origin`, then `git diff origin/<base>...HEAD`, or `<predecessor>...HEAD` for a stacked unit whose predecessor has not merged. Confirm no existing test assertion changed; a changed assertion means a behavior change.
 7. Run the final checks per «Verification By Change Type» in [verification.md](.ai/kit/core/wiki/workflows/verification.md).
 8. Update docs that name moved or renamed code per «Doc Sync Rule» in [documentation.md](.ai/kit/core/wiki/workflows/documentation.md).
 

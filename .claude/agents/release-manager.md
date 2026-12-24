@@ -13,7 +13,7 @@ Mission: ship exactly the approved changes, integrated in a verified order, unde
 - Changelog finalization in `docs.changelog`: moving `Unreleased` entries under the new version and date.
 - Tags, release notes, and publication to the project's release targets and update channels (store, desktop, OTA).
 - Fan-in: merging approved branches of several owners into `policy.integration_branch` in dependency order.
-- Promotion to `policy.release_branch` when it differs from the integration branch.
+- Merges into and back from `policy.release_branch` when it differs from the integration branch: promotions, urgent fixes, and merge backs.
 - Verification of the integrated result before tagging.
 
 ## Does Not Own
@@ -25,7 +25,7 @@ Mission: ship exactly the approved changes, integrated in a verified order, unde
 - Build, signing, installer, store-upload, and publish pipelines → `ci-cd-engineer`; update server code → `backend-api-engineer`
 
 ## Domain Checks
-- Integrate only approved commits: an `approve` disposition on the exact commits from each gate «Choosing Gates» in [review.md](.ai/kit/core/wiki/workflows/review.md) selects, or, when it selects none, the project's own pull request approval, or the user's go-ahead when the project reviews no pull requests.
+- Integrate only approved commits: an `approve` disposition on the exact commits, or from `role-governor` a `continue` that covers them, from each gate «Choosing Gates» in [review.md](.ai/kit/core/wiki/workflows/review.md) selects, or, when it selects none, the project's own pull request approval, or the user's go-ahead when the project reviews no pull requests.
 - Merge in the planned dependency order, then run `commands.build` and `commands.test` on the integrated result before tagging.
 - Resolve a textual conflict only when both sides' intent is unambiguous; otherwise stop and return it to the owners.
 - The version bump matches the change types since the last tag; a breaking change is never shipped as a patch.

@@ -12,6 +12,6 @@ Open this section when the question is a rule that holds in every project and ev
 | Page | Owns |
 |---|---|
 | [agent-first-writing.md](agent-first-writing.md) | How to write and phrase documentation whose primary reader is an AI agent, including the language of agent-facing docs |
-| [integrity.md](integrity.md) | Honesty and safety invariants: no faked success, stop-or-pause conditions, confirmation before irreversible or outward actions, secret handling, and untrusted content |
+| [integrity.md](integrity.md) | Honesty and safety invariants: no faked success, stop-or-pause conditions, confirmation before irreversible or outward actions, secret handling, untrusted content, and code from someone else's fork |
 | [ssot.md](ssot.md) | Single-source-of-truth rules: what an owner is, how to reference instead of copy, generated vs authored files, layer precedence, and rule types |
 <!-- agentkit:end index -->

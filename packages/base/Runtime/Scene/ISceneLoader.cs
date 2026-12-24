@@ -1,3 +1,5 @@
+using System;
+
 namespace Mu3Library.Scene
 {
     public enum ScenePhase
@@ -37,9 +39,33 @@ namespace Mu3Library.Scene
         public bool TryGetSingleSceneStatus(out SceneStatus status);
         public bool TryGetAdditiveSceneStatus(string sceneName, out SceneStatus status);
 
+        /// <summary>
+        /// Loads the scene up to the point where <see cref="ActivateSingleScene"/> shows it. The scene
+        /// <br/> that is already the current one stays as it is, as with <see cref="LoadSingleScene"/>.
+        /// </summary>
         public void PreloadSingleScene(string sceneName);
         public void ActivateSingleScene(string sceneName);
+
+        /// <summary>
+        /// Loads the scene in place of every loaded one. The scene that is already the current one
+        /// <br/> stays as it is: nothing is loaded, no event follows, and the awaited form returns true at
+        /// <br/> once. <see cref="ReloadSingleScene"/> loads that scene again.
+        /// </summary>
         public void LoadSingleScene(string sceneName);
+
+        /// <summary>
+        /// Loads the scene that <see cref="CurrentSceneName"/> gives again, for example to restart a
+        /// <br/> level, in the way it was loaded: by its name, by its Addressables key, or in the editor
+        /// <br/> by its asset path. It raises the events of a single scene load, and
+        /// <br/> <see cref="ISceneLoaderEventBus.OnSingleSceneChanged"/> gives the same name twice. The
+        /// <br/> scene that was open when the loader was created is loaded by its name, so it has to be in
+        /// <br/> the build. While the reload runs, giving the command again changes nothing.
+        /// </summary>
+        /// <exception cref="NotSupportedException">
+        /// The implementation of this interface does not define the method.
+        /// </exception>
+        public void ReloadSingleScene()
+            => throw new NotSupportedException($"{GetType().Name} does not define {nameof(ReloadSingleScene)}.");
 
         /// <summary>
         /// Loads the scene up to the point where <see cref="ActivateAdditiveScene"/> shows it. Until

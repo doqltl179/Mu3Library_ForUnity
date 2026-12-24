@@ -58,6 +58,10 @@ namespace Mu3Library.Addressable
         /// </summary>
         public UniTask DownloadDependenciesAsync(IEnumerable keys, Addressables.MergeMode mergeMode, Action<float> progress = null, bool autoReleaseHandle = true);
 
+        /// <summary>
+        /// The awaitable form of <see cref="Initialize"/>. It does not throw when the initialization
+        /// failed, so read <see cref="IsInitialized"/> after it.
+        /// </summary>
         public UniTask InitializeAsync();
     }
 }

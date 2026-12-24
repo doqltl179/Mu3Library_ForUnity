@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.RenderGraphModule;
-using UnityEngine.Rendering.RenderGraphModule.Util;
 using UnityEngine.Rendering.Universal;
 
 namespace Mu3Library.URP.ScreenEffect.Effects.GaussianBlur
@@ -34,26 +33,9 @@ namespace Mu3Library.URP.ScreenEffect.Effects.GaussianBlur
                 return;
             }
 
-            var resourceData = frameData.Get<UniversalResourceData>();
-            if (resourceData.isActiveTargetBackBuffer)
-            {
-                return;
-            }
-
-            TextureHandle source = resourceData.activeColorTexture;
-
-            var destinationDesc = renderGraph.GetTextureDesc(source);
-            destinationDesc.name = "GaussianBlurTempTexture";
-            destinationDesc.clearBuffer = false;
-
-            TextureHandle destination = renderGraph.CreateTexture(destinationDesc);
-
             ApplyMaterialProperties();
 
-            RenderGraphUtils.BlitMaterialParameters para = new(source, destination, _material, 0);
-            renderGraph.AddBlitPass(para, passName: "GaussianBlur");
-
-            resourceData.cameraColor = destination;
+            BlitCameraColor(renderGraph, frameData, "GaussianBlur");
         }
 
         public void SetWeight(float weight) => _weight.value = weight;

@@ -5,8 +5,8 @@ kind: framework
 applies_to: ["**/app/**/*.tsx", "**/app/**/route.ts", "**/pages/**/*.tsx", "**/next.config.*"]
 related: [react, typescript, node-server]
 volatility: volatile
-reviewed: 2026-10-09
-sources: ["https://nextjs.org/docs", "https://nextjs.org/blog", "https://nextjs.org/blog/next-15", "https://nextjs.org/blog/next-16", "https://nextjs.org/blog/next-16-4"]
+reviewed: 2026-12-23
+sources: ["https://nextjs.org/docs", "https://nextjs.org/blog", "https://nextjs.org/blog/next-15", "https://nextjs.org/blog/next-16", "https://nextjs.org/blog/next-16-4", "https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/runtime", "https://nextjs.org/docs/app/api-reference/file-conventions/proxy", "https://nextjs.org/docs/app/guides/upgrading/version-16", "https://nextjs.org/docs/15/app/api-reference/turbopack", "https://nextjs.org/support-policy", "https://nextjs.org/blog/deprecating-webpack-support-as-nextjs-moves-to-turbopack"]
 ---
 
 # Next.js
@@ -15,7 +15,8 @@ sources: ["https://nextjs.org/docs", "https://nextjs.org/blog", "https://nextjs.
 - `next` version in `package.json` and `next.config.(js|mjs|ts)`; read the config for `output`, `images`, caching options, and experimental flags.
 - Router: `app/` or `src/app/` means App Router; `pages/` or `src/pages/` means Pages Router. Both can coexist during a migration; identify which router owns the route being changed.
 - Request interception file at the project root or `src/`: `middleware.ts` or `proxy.ts`.
-- Per-route runtime: `export const runtime = "edge"` limits which Node.js APIs are available.
+- Per-route runtime: `export const runtime = "edge"` limits which Node.js APIs are available; it is deprecated from Next.js 16.3 («Version Notes»).
+- Bundler: on Next.js 16, Turbopack unless the scripts pass `--webpack`; a `webpack` key in the config without a `turbopack` key or a bundler flag makes `next build` fail. On 15 and older, webpack unless the scripts pass `--turbopack` or `--turbo`.
 - Deployment target from `output` (`standalone`, `export`); static export disables server-only features.
 
 ## Conventions
@@ -43,6 +44,8 @@ sources: ["https://nextjs.org/docs", "https://nextjs.org/blog", "https://nextjs.
 - Copying caching examples across major versions; defaults changed between majors, so check «Version Notes» against the installed version.
 
 ## Version Notes
-- Next.js 15: `cookies()`, `headers()`, `draftMode()`, `params`, and `searchParams` are async and must be awaited; `fetch` and `GET` Route Handlers are not cached by default; the App Router requires React 19 (as of 2026-10, per nextjs.org/blog/next-15).
-- Next.js 16: Turbopack is the default bundler; `middleware.ts` is renamed `proxy.ts`, which runs on the Node.js runtime (`middleware.ts` is deprecated and kept only for Edge use); `next lint` is removed in favor of running the linter directly; explicit caching uses the `"use cache"` directive when `cacheComponents` is enabled (as of 2026-10, per nextjs.org/blog/next-16).
-- From Next.js 16.4, `create-next-app` enables `cacheComponents` in new apps; existing apps keep their config value (as of 2026-10, per nextjs.org/blog/next-16-4).
+- Next.js 15: `cookies()`, `headers()`, `draftMode()`, `params`, and `searchParams` are async and must be awaited; `fetch` and `GET` Route Handlers are not cached by default; the App Router requires React 19 (as of 2026-12, per nextjs.org/blog/next-15).
+- Next.js 16: Turbopack is the default bundler; `middleware.ts` is renamed `proxy.ts`, which runs on the Node.js runtime (`middleware.ts` is deprecated, kept only for Edge use, and will be removed in a later version); `next lint` is removed in favor of running the linter directly; explicit caching uses the `"use cache"` directive when `cacheComponents` is enabled (as of 2026-12, per nextjs.org/blog/next-16).
+- From Next.js 16.3 the Edge Runtime is deprecated: do not add `runtime = "edge"`, and remove the `runtime` export from route files, since Node.js is the default. With `cacheComponents` on, remove `runtime = "nodejs"` too. `proxy.ts` always runs on Node.js and throws when `runtime` is set (as of 2026-12, per the nextjs.org runtime and proxy references and the `v16.3.0` tag of vercel/next.js).
+- From Next.js 16.4, `create-next-app` enables `cacheComponents` in new apps; existing apps keep their config value (as of 2026-12, per nextjs.org/blog/next-16-4).
+- Next.js 17, planned for early 2027, removes webpack support. Next.js 16 stays in LTS through late 2028; Next.js 15 gets security releases through 2027-01-31 (as of 2026-12, per nextjs.org/support-policy and the nextjs.org webpack deprecation post).

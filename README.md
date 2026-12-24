@@ -62,19 +62,19 @@
 3. Enter one of the following URLs:
    ```
     # Base package
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/base#base/v0.33.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/base#base/v0.34.0
 
     # Notifications package
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/notifications#notifications/v0.1.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/notifications#notifications/v0.1.1
 
     # Input System package (install Base first)
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/inputsystem#inputsystem/v0.1.1
 
     # Localization package (install Base first)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/localization#localization/v0.1.1
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/localization#localization/v0.1.2
 
     # Addressables package (install Base first)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/addressables#addressables/v0.3.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/addressables#addressables/v0.3.1
 
     # DI package (install Base first)
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/di#di/v0.2.1
@@ -82,14 +82,16 @@
     # Steam package (install Steamworks.NET and Base first)
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/steam#steam/v0.4.0
 
-    # URP package (install Base first)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/urp#urp/v0.5.1
+    # URP package
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/urp#urp/v0.6.0
 
     # Watermelon Game package (install Base first)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/game/watermelon#game/watermelon/v0.8.2
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/game/watermelon#game/watermelon/v0.8.3
    ```
 
-URP and Watermelon Game each depend on Base, so install Base before either. Watermelon Game does not need URP.
+Watermelon Game depends on Base, so install Base before it. It does not need URP.
+
+The URP package holds screen effects and a camera stack helper for the Universal Render Pipeline. It needs no other Mu3Library package.
 
 The Notifications package holds local notifications for Android and iOS. It needs no other Mu3Library package.
 
@@ -115,8 +117,17 @@ The Steam package holds `SteamManager`, which starts Steam for a game without mu
     - `packages/addressables/package.json` (install Base first)
     - `packages/di/package.json` (install Base first)
     - `packages/steam/package.json` (install Steamworks.NET and Base first)
-    - `packages/urp/package.json` (install Base first)
+    - `packages/urp/package.json`
     - `packages/game/watermelon/package.json` (install Base first)
+
+### Updating
+`Mu3Library` > `Update Package` in the editor menu, which comes with Base, updates the packages you installed through Git URLs and writes the result to the Console. `All` updates every installed Mu3Library package together, and the other items update one package each.
+
+- A package installed at a release tag, as with the URLs above, moves to its latest release.
+- A package installed at a branch moves to the newest commit of that branch.
+- A package installed from disk stays as it is; update your clone instead.
+
+A new release can need a newer version of another package, as Watermelon Game does of Base, so use `All` unless you want to update only one.
 
 ## 📚 Core Modules
 
@@ -363,7 +374,12 @@ _sceneLoaderEventBus.OnSceneLoadFailed += info =>
 
 await _sceneLoader.LoadSingleSceneAsync("Main");
 await _sceneLoader.LoadSingleSceneWithAddressablesAsync("Sample_Addressables");
+
+// Restart the level: load the current scene again.
+await _sceneLoader.ReloadSingleSceneAsync();
 ```
+
+A load of the scene that is already the current one, by its name or by the Addressables key it was loaded with, leaves it as it is: nothing is loaded, no event follows, and the awaited form returns `true` at once. Use `ReloadSingleScene` or `ReloadSingleSceneAsync` to restart a level. They load the current scene again in the way it was loaded, by its name or its Addressables key, and raise the events of any single scene load, so a loading screen that waits for `OnSingleSceneLoaded` closes. The awaited form returns `true` once the scene came again, and `false` when the command was rejected or an Addressables load failed. As with any single scene load, additive scenes are unloaded, and the command is rejected as `Busy` while another scene is loading, preloaded, or unloading. The current scene is the one `CurrentSceneName` gives. The scene that was open when the loader was created, usually the first one of the game, is loaded by its name, so it has to be in the build.
 
 A handler of any of these events may give the next command, such as the next load once a scene is loaded, or the activation once it is preloaded. The command takes effect at once, and its events follow once every subscriber heard the current one, so all of them hear the events in the order they happened; only `OnSceneCommandRejected`, the answer to a command, comes within the call.
 
@@ -452,6 +468,14 @@ _flow.Dispose();
 Simplifies HTTP request handling.
 
 ```csharp
+// JsonUtility writes the request body, so give it a [Serializable] class: it writes an anonymous type as {}.
+[Serializable]
+public class ScoreRequest
+{
+    public string username;
+    public int score;
+}
+
 [Inject] private IWebRequestManager _webRequest;
 
 // GET request
@@ -461,8 +485,8 @@ _webRequest.Get<string>("https://api.example.com/data", response =>
 });
 
 // POST request
-var requestBody = new { username = "player", score = 100 };
-_webRequest.Post<object, ServerResponse>("https://api.example.com/submit", requestBody, response =>
+var requestBody = new ScoreRequest { username = "player", score = 100 };
+_webRequest.Post<ScoreRequest, ServerResponse>("https://api.example.com/submit", requestBody, response =>
 {
     Debug.Log($"Success: {response.message}");
 });
@@ -593,6 +617,7 @@ using UnityEngine;
 public class ConsoleSetup : MonoBehaviour
 {
     private DebugConsoleManager _console;
+    private DebugConsoleView _view;
 
     private void Awake()
     {
@@ -610,12 +635,21 @@ public class ConsoleSetup : MonoBehaviour
         _console.PlayerConsoleEnabled = _settings.AllowPlayerConsole;
         _console.OnProgressModified += commandName => _saveData.UsedConsole = true;
 
-        DebugConsoleView.Create(_console);   // the ` key opens it
+        _view = DebugConsoleView.Create(_console);   // the ` key opens it
     }
 
     private void GiveItem(int item, int count = 1) { /* ... */ }
 
-    private void OnDestroy() => _console.Dispose();
+    private void OnDestroy()
+    {
+        // Create keeps the view across scene loads, so destroy it with the console it draws.
+        if (_view != null)
+        {
+            Destroy(_view.gameObject);
+        }
+
+        _console.Dispose();
+    }
 }
 ```
 
@@ -758,6 +792,16 @@ _manager.OnParticipantLeft += (participant, reason) =>
     }
 };
 
+// A VoicePlayer plays on a character of the game, so clear them all when the game or the session ends.
+_manager.OnReturnedToLobby += ClearVoicePlayers;
+_manager.OnStateChanged += change =>
+{
+    if (change.Current == SessionState.Offline)
+    {
+        ClearVoicePlayers();
+    }
+};
+
 // Push to talk.
 public void SetTalking(bool talking)
 {
@@ -784,10 +828,19 @@ foreach (VoicePlayer player in _voicePlayers.Values)
 
 private void OnVoice(MessageContext context, ReadOnlySpan<byte> payload)
 {
-    if (!_voicePlayers.TryGetValue(context.Sender, out VoicePlayer player))
+    if (!_voicePlayers.TryGetValue(context.Sender, out VoicePlayer player) || player.Source == null)
     {
+        player?.Dispose(); // its character is gone, as after another level loaded
+        _voicePlayers.Remove(context.Sender);
+
         // An AudioSource on the speaker's character, which the game looks up.
-        player = new VoicePlayer(VoiceSourceOf(context.Sender), _voice.VoiceSampleRate);
+        AudioSource source = VoiceSourceOf(context.Sender);
+        if (source == null)
+        {
+            return; // no character, as when the voice arrives after the game ended
+        }
+
+        player = new VoicePlayer(source, _voice.VoiceSampleRate);
         _voicePlayers.Add(context.Sender, player);
     }
 
@@ -795,6 +848,16 @@ private void OnVoice(MessageContext context, ReadOnlySpan<byte> payload)
     {
         player.Write(samples);
     }
+}
+
+private void ClearVoicePlayers()
+{
+    foreach (VoicePlayer player in _voicePlayers.Values)
+    {
+        player.Dispose();
+    }
+
+    _voicePlayers.Clear();
 }
 ```
 - **State sync**: `StateSyncManager` (`Mu3Library.Multiplayer.Sync`) keeps game states the same on every player within a byte budget, so systems whose state changes every frame do not each send messages of their own. Each system decides what its state holds and how precisely it writes it, in a `SyncState` subclass or an `ISyncState` of its own, with a whole write and, if it overrides one, a write of what changed. The manager decides how much goes and when: every `StateSyncConfig.TickIntervalSeconds` (20 times a second by default) it gathers the states that changed into one message per player and delivery mode, and sends each player at most `MaxBytesPerTick` (512 by default). States that do not fit wait for a later tick, picked by their priority and by how long they waited, and a player who missed a change, joins during the game, or comes back to their slot gets the whole state. The host sends the states it owns, and a state a client owns, such as its own character, goes from that client to the host under the same budget and on to the other players. An unreliable state, the default, also goes whole every `FullStateIntervalSeconds` (1 by default), so a copy that lost an update catches up; a reliable one suits a state that changes now and then, such as a door. An interest filter lets the host send a state only to the players it picks, such as those close by. `TransformSync` syncs a transform's position and rotation, quantized, and moves each copy smoothly between the updates. The manager syncs while the game runs (`SessionState.InGame`); `CheckRateLimits` tells whether what a client sends fits the session's rate limits, which the manager also checks as each game starts and logs when they do not, and the Multiplayer Debugger shows what each tick sent each player.
@@ -811,6 +874,9 @@ _sync = new StateSyncManager(_manager, new StateSyncConfig(SyncMessage));
 // Once the game starts, every player registers the same states under the same IDs.
 _manager.OnGameStarted += startData =>
 {
+    // A player who comes back to their slot in the next game never heard the last one end.
+    ClearSyncedStates();
+
     _transforms.Add(new TransformSync(1, _boss.transform));
     _sync.Register(_transforms[_transforms.Count - 1]); // the host sends it
     foreach (Participant participant in _manager.Participants)
@@ -973,11 +1039,12 @@ The main features of the URP and Watermelon Game packages are listed under their
 
 URP package (**Mu3 Library URP**):
 - **Camera Stack Helper**: `Mu3Library.URP.Cam.CameraStackSetter` adds `SetCameraStackToMain(...)` and `SetCameraStack(...)` helpers so any URP overlay camera can be inserted into `Camera.main` or an explicit root camera stack with optional insertion index control
+- **Screen effects**: `Mu3Library.URP.ScreenEffect.ScreenEffectManager` draws the grayscale, gaussian blur, depth outline, and shake effects, or your own `IScreenEffect`, on the cameras you choose. Only a camera with **Post Processing** turned on shows them. `SetRenderPassEvent(...)` sets when an effect is drawn. For the package's effects, use `BeforeRenderingPostProcessing` (the default) or `AfterRenderingPostProcessing`, which work on a single camera and on every camera of a stack. At `AfterRendering` the image of a single camera, or of the last camera of a stack, is already on the screen, so they draw nothing there and log a warning. A pass of your own gets the same by deriving from `ScreenPassBase` and drawing with `BlitCameraColor(...)`; one that only replaces `cameraColor` after post-processing loses its image on a camera that is not the last of its stack
 
 Watermelon Game package (**Mu3 Library Game - Watermelon**):
 - **Fruit item indexes**: The board configuration always contains 11 fruit entries, addressed by zero-based list index
 - **Item contact area**: The board-relative resize sizes the item collider, so an item index keeps the same contact area in every `BoardConfig`; `BoardItemInfo.ColliderScale` decides how much of the sprite that collider covers, `BoardItemInfo.ColliderOffset` moves it as a fraction of the collider diameter, and the sprite is drawn around the collider
-- **Board fitting**: `BoardArea.Fit(...)` fits the board sprite inside the configured camera viewport padding
+- **Board fitting**: `BoardArea.Fit(...)` fits the board sprite inside the configured camera viewport padding, at `BoardArea.Pivot` in the room left beside it, and `BoardController.Prepare()` fits it again for the screen as it is then
 - **Board collision boundaries**: `BoardArea.SetOutColliders()` creates or updates left, right, and bottom `BoxCollider2D` boundaries from the item-area viewport padding while keeping the top open
 - **Board-relative coordinate conversions**: `BoardArea` exposes world, screen, and local normalized-position conversions with initialization-safe `Try...` variants
 - **Board input**: `InputHandler` reads the Input System while the package is installed and Active Input Handling enables its backend, and the Input Manager otherwise; a press over UI starts no drag, `InputHandler.DragStartFilter` holds a press back by a project's own rule, and a drag taken away before it is released is canceled with the held item kept in hand
@@ -1028,7 +1095,7 @@ This project is distributed under the MIT License.
 - Addressables: `com.github.doqltl179.mu3library.addressables` (depends on Base)
 - DI: `com.github.doqltl179.mu3library.di` (depends on Base)
 - Steam: `com.github.doqltl179.mu3library.steam` (depends on Base and needs Steamworks.NET)
-- URP: `com.github.doqltl179.mu3library.urp` (depends on Base)
+- URP: `com.github.doqltl179.mu3library.urp`
 - Watermelon Game: `com.github.doqltl179.mu3library.game.watermelon` (depends on Base)
 - Versions and release notes: [`CHANGELOG.md`](CHANGELOG.md)
 

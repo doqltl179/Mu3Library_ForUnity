@@ -14,6 +14,10 @@ namespace Mu3Library.Localization
 
 
 
+        /// <summary>
+        /// The awaitable form of <see cref="Initialize"/>. It does not throw when the initialization
+        /// <br/> failed, so read <see cref="IsInitialized"/> after it.
+        /// </summary>
         public UniTask InitializeAsync();
 
         public UniTask<string> GetStringAsync(string tableName, string key);

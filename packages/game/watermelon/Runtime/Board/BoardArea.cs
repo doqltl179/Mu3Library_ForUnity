@@ -89,6 +89,11 @@ namespace Mu3Library.Game.WatermelonGame.Board
             set => _viewportPadding = Clamp01(value);
         }
 
+        /// <summary>
+        /// Where the board sits in the room the padded viewport leaves beside it, (0, 0) at the bottom left
+        /// <br/> and (0.5, 0.5) in the center. A change shows the next time the board is fitted or prepared.
+        /// <br/> <see cref="Refresh"/> and <see cref="CalculateBounds()"/> move only the walls and the touch area.
+        /// </summary>
         public Vector2 Pivot
         {
             get => _pivot;

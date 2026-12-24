@@ -2,6 +2,7 @@
 paths:
   - "**/*.py"
   - "**/*.pyi"
+excludeAgent: "cloud-agent"
 ---
 <!-- agentkit:generated from .ai/kit/core/stacks/languages/python.md, .ai/project/profile.toml. Do not edit: change the source, then run `python .ai/kit/tools/agentkit.py sync`. Paths are relative to the project root. -->
 
