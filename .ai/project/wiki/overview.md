@@ -33,7 +33,7 @@ Mu3Library is a set of reusable Unity UPM packages that external projects instal
 | Localization | `packages/localization/` | Base | `localization` |
 | Notifications | `packages/notifications/` | — | `notifications` |
 | Steam | `packages/steam/` | Base | `steam` |
-| URP | `packages/urp/` | Base | `urp` |
+| URP | `packages/urp/` | — | `urp` |
 | Watermelon Game | `packages/game/watermelon/` | Base | `watermelon`, never `game` |
 
 ## Development Projects
@@ -42,7 +42,7 @@ Mu3Library is a set of reusable Unity UPM packages that external projects instal
 |---|---|---|
 | `tools/unity-projects/full` | Addressables, Base, DI, Input System, Localization, Notifications, and Steam on the Built-In pipeline with every optional SDK; the default development context | `full` |
 | `tools/unity-projects/minimal` | Base and DI without any optional SDK | `minimal` |
-| `tools/unity-projects/urp` | URP layered on Base | `urp` |
+| `tools/unity-projects/urp` | URP, and Base with the Input System but without UniTask | `urp` |
 | `tools/unity-projects/watermelon` | Watermelon Game | `watermelon` |
 
 - The repository commits no Unity project. The tools generate each config's project in the unit's work folder, `${MU3_WORK_ROOT}/Mu3Library_ForUnity/<unit>/<config>`, refresh it on every run, and keep its `Library/` there for the next run ([tools/README.md](../../../tools/README.md#unity-project-configs)). Shared Base files compile in every config with a different define set, so one Base file can have more than one valid context. URP adds to the Built-In baseline and does not replace it for shared maintenance.

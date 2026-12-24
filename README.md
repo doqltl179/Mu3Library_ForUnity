@@ -82,14 +82,16 @@
     # Steam package (install Steamworks.NET and Base first)
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/steam#steam/v0.4.0
 
-    # URP package (install Base first)
+    # URP package
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/urp#urp/v0.5.1
 
     # Watermelon Game package (install Base first)
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/game/watermelon#game/watermelon/v0.8.2
    ```
 
-URP and Watermelon Game each depend on Base, so install Base before either. Watermelon Game does not need URP.
+Watermelon Game depends on Base, so install Base before it. It does not need URP.
+
+The URP package holds screen effects and a camera stack helper for the Universal Render Pipeline. It needs no other Mu3Library package.
 
 The Notifications package holds local notifications for Android and iOS. It needs no other Mu3Library package.
 
@@ -115,7 +117,7 @@ The Steam package holds `SteamManager`, which starts Steam for a game without mu
     - `packages/addressables/package.json` (install Base first)
     - `packages/di/package.json` (install Base first)
     - `packages/steam/package.json` (install Steamworks.NET and Base first)
-    - `packages/urp/package.json` (install Base first)
+    - `packages/urp/package.json`
     - `packages/game/watermelon/package.json` (install Base first)
 
 ### Updating
@@ -1093,7 +1095,7 @@ This project is distributed under the MIT License.
 - Addressables: `com.github.doqltl179.mu3library.addressables` (depends on Base)
 - DI: `com.github.doqltl179.mu3library.di` (depends on Base)
 - Steam: `com.github.doqltl179.mu3library.steam` (depends on Base and needs Steamworks.NET)
-- URP: `com.github.doqltl179.mu3library.urp` (depends on Base)
+- URP: `com.github.doqltl179.mu3library.urp`
 - Watermelon Game: `com.github.doqltl179.mu3library.game.watermelon` (depends on Base)
 - Versions and release notes: [`CHANGELOG.md`](CHANGELOG.md)
 
