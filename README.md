@@ -118,6 +118,15 @@ The Steam package holds `SteamManager`, which starts Steam for a game without mu
     - `packages/urp/package.json` (install Base first)
     - `packages/game/watermelon/package.json` (install Base first)
 
+### Updating
+`Mu3Library` > `Update Package` in the editor menu, which comes with Base, updates the packages you installed through Git URLs and writes the result to the Console. `All` updates every installed Mu3Library package together, and the other items update one package each.
+
+- A package installed at a release tag, as with the URLs above, moves to its latest release.
+- A package installed at a branch moves to the newest commit of that branch.
+- A package installed from disk stays as it is; update your clone instead.
+
+A new release can need a newer version of another package, as Watermelon Game does of Base, so use `All` unless you want to update only one.
+
 ## 📚 Core Modules
 
 ### DI (Dependency Injection)
