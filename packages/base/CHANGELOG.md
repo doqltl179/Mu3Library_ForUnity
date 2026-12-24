@@ -6,6 +6,10 @@ Detailed per-release notes live in the repository root `CHANGELOG.md` under the 
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-24
+
+- See `base/0.33.0` in the repository root `CHANGELOG.md`. Highlights: fixes across Audio, Scene Loader, Multiplayer state sync, MVP, Debug Console, and Particle, and in the Resources Path Exporter; `IAudioManager.StopBgmPlaylist(clips)` stops the BGM only while the playlist started with that same array runs; and an awaited scene command that a preloaded scene holds back returns `false` at once with `SceneCommandRejectReason.ActivationPending` instead of never returning.
+
 ## [0.32.0] - 2026-11-22
 
 - See `base/0.32.0` in the repository root `CHANGELOG.md`. Highlights: a save system that saves and loads a game in sections (`Mu3Library.Save`), host-kept saves of multiplayer sessions that the host can share with another player (`Mu3Library.SessionSave`), an in-game debug console with developer and player commands (`Mu3Library.DebugConsole`), state sync within a byte budget per player and tick (`Mu3Library.Multiplayer.Sync`), and a state machine for game flows (`Mu3Library.States`); the packet format is unchanged, so this version still meets players on 0.31.0.

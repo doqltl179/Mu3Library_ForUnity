@@ -62,31 +62,31 @@
 3. 다음 URL 중 하나를 입력:
    ```
     # Base 패키지
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/base#base/v0.32.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/base#base/v0.33.0
 
     # Notifications 패키지
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/notifications#notifications/v0.1.0
 
     # Input System 패키지 (먼저 Base 설치)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/inputsystem#inputsystem/v0.1.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/inputsystem#inputsystem/v0.1.1
 
     # Localization 패키지 (먼저 Base 설치)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/localization#localization/v0.1.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/localization#localization/v0.1.1
 
     # Addressables 패키지 (먼저 Base 설치)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/addressables#addressables/v0.2.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/addressables#addressables/v0.3.0
 
     # DI 패키지 (먼저 Base 설치)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/di#di/v0.2.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/di#di/v0.2.1
 
     # Steam 패키지 (먼저 Steamworks.NET과 Base 설치)
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/steam#steam/v0.4.0
 
     # URP 패키지 (먼저 Base 설치)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/urp#urp/v0.5.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/urp#urp/v0.5.1
 
     # Watermelon Game 패키지 (먼저 Base 설치)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/game/watermelon#game/watermelon/v0.8.1
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/game/watermelon#game/watermelon/v0.8.2
    ```
 
 URP와 Watermelon Game은 각각 Base에 의존하므로, 어느 쪽이든 Base를 먼저 설치합니다. Watermelon Game에는 URP가 필요하지 않습니다.
@@ -263,6 +263,8 @@ public class UIBootstrap : MonoBehaviour
 
 presenter를 열 때마다 달라지는 데이터는 `Arguments`에 전달합니다.
 
+같은 sorting layer의 창은 sorting order에 따라 그려집니다. 이 order는 프리팹의 `Canvas`에 있는 값이거나, `LoadFunc()` 같은 곳에서 코드가 `View.SetSortingOrder`로 창에 준 값입니다. 팝업에는 그 아래에 깔릴 창보다 2 이상 높은 order를 주세요. 창 뒤를 어둡게 하고 창 옆의 클릭을 받는 `OutPanel`이 자신을 쓰는 창보다 하나 낮은 order에 놓이기 때문입니다. 표시된 창이 `OutPanel`을 쓰는데 order에 그 자리가 없으면, 예를 들어 두 프리팹을 모두 기본값 0으로 둔 채 메뉴 위에 열면, `MVPManager`가 그 창과 그보다 앞에 있어야 하는 창을 함께 올립니다. 올라간 창은 그 아래에 있던 창이 사라지면 다시 내려옵니다. `overrideSorting`을 켠 중첩 `Canvas`나 파티클 시스템처럼 view 안에서 따로 정렬되는 요소는 올라간 창을 따라 움직이지 않습니다. 창은 코드가 order를 주지 않는 한 같은 타입의 다른 창보다 앞에 열립니다. 타입이 다른 창이 같은 order로 `OutPanel` 없이 열리면 순서를 벌려 놓지 않으며, 어느 쪽이 앞에 오는지는 정해져 있지 않습니다.
+
 presenter를 체인으로 여는 경우에는 ownership과 visual host를 분리해서 설정합니다.
 
 ```csharp
@@ -327,7 +329,7 @@ void Start()
 }
 ```
 
-페이드, 덕킹, 루프 간격, 플레이리스트 트랙 사이 간격은 기본적으로 비스케일 시간으로 진행하므로, 소스 자체가 계속 재생되듯 `Time.timeScale`이 0일 때도 계속 진행합니다. 게임의 타임 스케일을 따르게 하려면 `_audioManager.TimeMode = TimeMode.Scaled;`로 설정하세요. `PlayBgm`, `PlayBgmForce`, `TransitionBgm`은 `StopBgm`처럼 실행 중인 BGM 플레이리스트를 끝냅니다.
+페이드, 덕킹, 루프 간격, 플레이리스트 트랙 사이 간격은 기본적으로 비스케일 시간으로 진행하므로, 소스 자체가 계속 재생되듯 `Time.timeScale`이 0일 때도 계속 진행합니다. 게임의 타임 스케일을 따르게 하려면 `_audioManager.TimeMode = TimeMode.Scaled;`로 설정하세요. `PlayBgm`, `PlayBgmForce`, `TransitionBgm`은 `StopBgm`처럼 실행 중인 BGM 플레이리스트를 끝냅니다. `StopBgmPlaylist(clips)`는 같은 배열로 시작한 플레이리스트가 재생되는 동안에만 BGM을 정지하므로, 매니저를 함께 쓰는 시스템이 그 뒤에 다른 시스템이 튼 음악을 멈추지 않습니다. `FadeOutBgm`은 플레이리스트의 다음 트랙까지 붙잡아 두는 일시정지로 끝납니다. `FadeInBgm`은 BGM을 이어서 재생하고 `PlayBgm`은 다시 시작하지만, 일시정지 메뉴를 닫을 때 등에 부르는 `UnPause`와 `UnPauseBgm`은 소리가 나지 않는 채로 둡니다.
 
 ### Addressables
 key로 에셋을 로드해 캐시하고 카탈로그 확인과 갱신을 한 번에 하나씩 실행하는 `AddressablesManager`는 별도의 Addressables 패키지로 옮겨졌습니다. 사용법은 그 [README](../../packages/addressables/README.md)를 참고하세요. Base는 아래 Scene Loader의 Addressables 씬 로드를 유지합니다.
@@ -361,6 +363,17 @@ _sceneLoaderEventBus.OnSceneLoadFailed += info =>
 
 await _sceneLoader.LoadSingleSceneAsync("Main");
 await _sceneLoader.LoadSingleSceneWithAddressablesAsync("Sample_Addressables");
+```
+
+이 이벤트들의 핸들러는 어느 것이든 다음 명령을 내려도 됩니다. 씬이 로드되면 다음 로드를, 프리로드되면 활성화를 시작하는 식입니다. 명령은 곧바로 적용되고 그 이벤트는 모든 구독자가 현재 이벤트를 받은 뒤에 이어지므로, 모두가 일어난 순서대로 이벤트를 받습니다. 명령에 대한 응답인 `OnSceneCommandRejected`만 호출 안에서 바로 옵니다.
+
+프리로드한 씬은 게임이 활성화할 때까지 기다리며, 그때까지 Unity는 그 프리로드 뒤에 시작한 씬 작업을 끝내지 않습니다. 다른 씬의 프리로드만은 계속됩니다. 그래서 다른 additive 씬의 로드나 언로드, 또는 더 나중에 프리로드한 씬의 활성화는 먼저 프리로드한 씬이 활성화된 뒤에야 끝나고, `SceneLoader`는 두 씬의 이름을 담은 경고를 남깁니다. await하는 형태는 같은 코드가 그다음에 씬을 활성화한다면 영영 반환되지 않을 것이므로, 곧바로 `false`를 반환하고 `OnSceneCommandRejected`가 이유로 `ActivationPending`을 알립니다. Addressables 씬은 번들이 로드된 뒤에야 Unity에 전달되므로, 프리로드보다 먼저 시작한 로드도 그 뒤에서 기다리게 될 수 있습니다. 다음 씬은 진행 중인 로드가 끝난 뒤에 프리로드하세요. 플레이어가 한 구역에서 다음 구역으로 이동할 때는 새 구역을 먼저 활성화한 다음 이전 구역을 언로드합니다.
+
+```csharp
+await _sceneLoader.PreloadAdditiveSceneAsync("ZoneB"); // 문 근처에서
+
+await _sceneLoader.ActivateAdditiveSceneAsync("ZoneB"); // 문에 도착하면
+await _sceneLoader.UnloadAdditiveSceneAsync("ZoneA");
 ```
 
 ### 상태 머신

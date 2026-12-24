@@ -13,6 +13,59 @@ Mu3Library For Unity의 모든 주요 변경사항은 이 파일에 기록됩니
 
 ## [Unreleased]
 
+## [base/0.33.0] - 2026-12-24
+
+### 추가됨
+- Audio: `IAudioManager.StopBgmPlaylist(clips)`는 같은 배열로 시작한 플레이리스트가 재생되는 동안에만 BGM을 정지합니다(#632). 매니저를 함께 쓰는 시스템이 그 뒤에 다른 시스템이 튼 음악은 그대로 두고 자기 플레이리스트만 정지할 수 있습니다. `StopBgmPlaylist()`는 그 음악까지 정지합니다. `IAudioManager`를 게임에서 직접 구현한 클래스도 그대로 컴파일됩니다. 이 메서드를 정의하기 전까지는 `StopBgmPlaylist()`처럼 재생 중인 것을 무엇이든 정지합니다.
+
+### 수정됨
+- Audio: 페이드아웃한 BGM과 일시정지된 동안 끝낸 소리가 게임의 일시정지를 풀 때 되살아나지 않습니다(#625). `UnPause`와 `UnPauseBgm`은 `FadeOutBgm`이 페이드아웃한 BGM을 볼륨 0으로 다시 재생했고, 그 뒤 같은 클립으로 부른 `PlayBgm`은 이미 재생 중이라고 보아 소리가 나지 않는 채로 두었습니다. 이제 둘은 그 BGM을 일시정지된 채로 두고, `PlayBgm`은 최대 볼륨으로 시작하며, `FadeInBgm`은 이어서 재생합니다. 플레이리스트의 두 트랙 사이에서 부르거나 페이드 중에 트랙이 끝난 `FadeOutBgm`은 이제 `FadeInBgm`을 부를 때까지 다음 트랙을 붙잡아 둡니다. 지금까지는 그래도 다음 트랙이 최대 볼륨으로 시작했습니다. 두 트랙 사이에서 부른 `FadeInBgm`은 끝난 트랙을 다시 재생하지 않습니다. `StopFirstSfx`와 `FadeOutFirstSfx`, 그리고 그 환경음 버전과 `WithKey` 버전은 지금까지 지나치던 일시정지된 소리도 찾습니다.
+- Scene Loader: 프리로드한 additive 씬을 기다리는 명령이 더 이상 아무 표시 없이 기다리지 않습니다(#623). Unity는 프리로드한 씬이 활성화될 때까지, 그 프리로드 뒤에 시작한 씬 작업을 다른 프리로드 말고는 끝내지 않습니다. 그래서 `PreloadAdditiveScene("B")` 뒤의 `await UnloadAdditiveSceneAsync("A")`는 끝내 반환되지 않았습니다. 이제 다른 additive 씬의 로드나 언로드, 또는 더 나중에 프리로드한 씬의 활성화를 await하면 새 `SceneCommandRejectReason.ActivationPending`과 함께 곧바로 `false`를 반환합니다. 프리로드한 씬을 먼저 활성화한 다음 명령을 내리세요. await하지 않는 형태는 전과 같이 활성화된 뒤에 끝나며, 이제 두 씬의 이름을 담은 경고를 남깁니다. Addressables에서는 프리로드가 아직 번들을 로드하는 동안 await한 로드나 언로드도 거부됩니다. 전에는 번들 로드가 더 오래 걸리면 끝날 수도 있던 명령입니다.
+- Scene Loader: 어느 씬 이벤트의 핸들러에서든 다음 명령을 내릴 수 있습니다(#624). `OnSingleSceneLifecycle`이나 `OnAdditiveSceneLifecycle`의 `Loaded`나 `Unloaded`에서 내린 명령은 `Busy`로 거부되었고, `OnSingleScenePreloaded`나 `OnAdditiveScenePreloaded`에서 활성화한 씬은 `Activating`을 여러 번 알리고 `Preloaded`는 알리지 않았습니다. 이제 핸들러가 내린 명령의 이벤트는 모든 구독자가 현재 이벤트를 받은 뒤에 이어지므로 모든 구독자가 일어난 순서대로 이벤트를 받고, await한 명령은 핸들러가 이미 다음 명령을 시작했더라도 자기 씬에 대해 `true`를 반환합니다.
+- Multiplayer: 연결이 끊긴 것을 호스트가 알아차리기 전에 재접속한 플레이어가 동기화되는 모든 상태를 다시 통째로 받습니다(#621). 호스트의 `StateSyncManager`는 그런 플레이어를 나간 적이 없는 플레이어로 여겼습니다. 그래서 끊긴 연결로 나간 변경은, 신뢰 전송 상태라면 그 상태가 다시 바뀔 때까지, 비신뢰 전송 상태라면 다음 변경이나 최대 `FullStateIntervalSeconds` 뒤에 오는 다음 전체 전송까지 그 플레이어에게 닿지 않았습니다.
+- MVP: 팝업의 `OutPanel`이 팝업과 sorting order가 같은 메뉴보다 앞에 놓입니다(#622). `MVPManager`는 같은 타입의 창끼리만 순서를 벌려 놓았으므로, 두 프리팹이 모두 기본 order 0이면 `OutPanel`이 메뉴 뒤에 있었고 팝업도 그럴 수 있었습니다. 그러면 메뉴가 어두워지지 않고, 팝업 옆의 클릭을 메뉴가 받았으며, `InteractAsClose`는 아무 일도 하지 않았습니다. 팝업이 order 1이면 `OutPanel`이 메뉴와 같은 order를 썼습니다. 이제 `OutPanel`을 쓰는 창은 order가 같거나 낮은 창과의 사이에 `OutPanel`이 들어갈 때까지 올라가고, 그 창들이 사라지면 다시 내려옵니다. 그 창보다 앞에 있어야 하는 창은 계속 앞에 있습니다. 이미 그만한 자리가 있는 order는 프리팹이 정했든 `LoadFunc()` 같은 코드가 정했든 그대로입니다. `OutPanel`이 없는 창도 올라간 창보다 앞에 있어야 하는 경우가 아니면 그대로입니다. `overrideSorting`을 켠 중첩 `Canvas`나 파티클 시스템처럼 올라간 view 안에서 따로 정렬되는 요소는 자기 order를 유지합니다. 그런 팝업의 프리팹에는 메뉴보다 2 이상 높은 order를 주세요.
+- Debug Console: 가득 찬 콘솔도 새 줄을 계속 따라갑니다(#627). 줄 수가 `MaxLines`(기본값 1000)에 이르면 `DebugConsoleView`가 새 줄을 더 이상 알아차리지 못했습니다. 그래서 스택 트레이스가 붙은 오류처럼 밀려난 줄보다 높이가 큰 줄은 끝부분이 화면 아래로 가려졌고, 위로 스크롤한 채 실행한 명령은 결과를 보여 주지 않았습니다. 이제 맨 아래에 있는 화면은 새 줄을 모두 따라가고, 입력 줄에서 실행한 명령은 결과를 보여 줍니다. 전과 같이, 가득 찬 콘솔에 새 줄이 와도 위로 스크롤한 화면은 맨 아래로 옮겨지지 않습니다.
+- Particle: `Stop(clear: false)` 뒤에 `ParticleHandler.OnCompleted`가 더 이상 발생하지 않습니다(#628). 이렇게 멈출 때 남는 시스템 자신의 파티클은 `ParticleSystem.isPlaying`을 true로 유지하는데, 핸들러가 이를 새 재생으로 여겨 마지막 파티클이 사라질 때 이벤트를 발생시켰습니다. 멈춘 뒤에 핸들러나 `ParticleSystem.Play()`로 다시 재생한 이펙트는 전과 같이 끝날 때 이벤트를 한 번 발생시킵니다.
+- 에디터: Resources Path Exporter가 이름이 겹쳐도 컴파일되는 스크립트를 저장합니다(#631). 자기와 이름이 같은 폴더 옆에 있는 에셋, 이름이 같은 부모들 아래의 `Resources` 폴더, 이름이 같은 폴더 안에 있는 폴더, `icon_1`과 `icon1` 같은 에셋은 이미 쓰인 이름을 다시 선언했습니다. 그래서 저장한 스크립트가 자기 어셈블리의 컴파일을, 대개는 프로젝트 전체의 컴파일을 깨뜨렸습니다. 스크립트가 그 자리에 더하는 멤버와 이름이 같은 에셋이나 폴더도 마찬가지였습니다. `Resources` 바로 아래의 에셋 `All`, 에셋을 담고 있거나 에셋 옆에 있는 폴더 `All`, 폴더 `FolderPath`가 그렇습니다. 이제 나중에 오는 에셋이나 폴더에 `Player_2`처럼 번호가 붙고, 더해지는 멤버는 이름을 유지합니다. 겹치지 않는 이름은 바뀌지 않습니다.
+- MVP: 두 플레이 세션 사이에 추가한 sorting layer를 다음 세션이 인식합니다. Unity 6.6부터의 새 프로젝트처럼 도메인 리로드 없이 플레이 모드에 들어가는 프로젝트에서도 그렇습니다(#643). `MVPManager`는 첫 세션의 layer를 계속 들고 있었습니다. 그래서 `SortingLayers`에 새 layer가 빠졌고, 그 layer의 창은 포커스와 `CloseFocused`에서 다른 모든 창보다 뒤에 있는 것으로 여겨졌습니다.
+- Utility: `ScreenChangeNotifier.ScreenSize`와 `SafeArea`가 edit mode에 대한 문서의 설명대로 게임이 끝나면 다시 비워집니다(#643). 플레이 모드가 끝난 뒤에도 마지막 플레이 세션의 화면이 에디터에 남아, edit mode의 `SafeRect`가 그 safe area만큼 안쪽으로 들어간 채일 수 있었습니다.
+- Scene Loader: `autoReleaseHandle: false`로 부른 `UnloadAdditiveSceneWithAddressables`와 `UnloadAdditiveSceneWithAddressablesAsync`도 언로드의 핸들을 해제합니다(#644). 로더는 이 핸들을 아무에게도 넘겨주지 않으므로, 핸들이 세션이 끝날 때까지 남아 있었습니다. 이제 문서의 설명대로 이 인자는 아무것도 바꾸지 않습니다.
+
+## [urp/0.5.1] - 2026-12-24
+
+### 수정됨
+- `CameraStackSetter`가 스택의 마지막 카메라 바로 다음 인덱스에 더 이상 `Stack index is out of range`를 경고하지 않습니다(#636). `SetCameraStackAsFirst`와 `SetCameraStackToMainAsFirst`는 빈 스택의 첫 카메라를 제대로 추가하면서도 이 경고를 남겼습니다. 그보다 뒤의 인덱스는 전과 같이 경고하고 카메라를 맨 뒤에 추가합니다.
+
+## [game/watermelon/0.8.2] - 2026-12-24
+
+### 수정됨
+- 보드가 자기 BGM만 정지합니다(#632). 프로젝트와 함께 쓰는 `AudioManager`에서는 `GameEnd()`, `Prepare()`, 보드가 있는 씬의 언로드가 재생 중인 BGM을 무엇이든 정지했습니다. 게임 도중에 프로젝트가 튼 피버 테마 같은 음악이나, 같은 매니저를 쓰는 다른 보드의 BGM까지 정지했습니다. 이제 이 패키지에는 보드가 쓰는 `StopBgmPlaylist(clips)`가 있는 Base 0.33.0 이상이 필요하므로, 둘을 함께 업데이트합니다.
+- 플레이어가 이미 보드를 누르고 있을 때 나온 아이템이 guide line과 함께 포인터 아래에 나타납니다(#634). 드롭 간격 중에 누르고 그대로 움직이지 않으면, 포인터가 움직일 때까지 다음 아이템과 guide line이 지난 아이템을 떨어뜨린 자리에 있었습니다. 그런데도 아이템은 손을 뗀 자리에 떨어졌습니다. 누르고 있지 않으면 다음 아이템은 전과 같이 지난 아이템을 떨어뜨린 자리에서 기다립니다.
+
+## [inputsystem/0.1.1] - 2026-12-24
+
+### 수정됨
+- `cancellingThroughControls`에 넘긴 모든 컨트롤이 인터랙티브 리바인딩을 취소합니다(#630). `StartInteractiveRebind`와 `StartInteractiveRebindWithName`은 컨트롤을 하나씩 차례로 Input System에 넘겼는데, Input System은 마지막 것만 유지합니다. 그래서 Escape와 게임패드의 Start 버튼을 이 순서로 넘기면 Escape는 리바인딩을 취소하지 않았고, 오히려 바인딩될 수 있었습니다.
+- InputSystem Data Exporter가 이름이 겹쳐도 컴파일되는 스크립트를 저장합니다(#631). 루트 클래스(기본값은 에셋 이름)와 이름이 같은 액션 맵, 자기 맵과 이름이 같은 액션, 옆에 있는 상수처럼 이름이 `Name`이나 `Id`인 맵이나 액션, 그리고 `Tab Left`와 `Tab-Left`처럼 같은 식별자가 되는 이름에는 이제 `Player_2`처럼 번호가 붙습니다. 겹치지 않는 이름은 바뀌지 않습니다.
+- InputSystem Data Exporter가 액션 맵, 액션, 클래스의 이름이 `lock`이나 `throw` 같은 C# 키워드여도 컴파일되는 스크립트를 저장합니다(#658). 그런 이름은 이제 `_lock`처럼 앞에 밑줄이 붙고, 다른 이름은 바뀌지 않습니다.
+
+## [localization/0.1.1] - 2026-12-24
+
+### 수정됨
+- Localization Character Collector가 이모지와 드물게 쓰이는 한자를 온전하게 유지합니다(#637). 텍스트를 `char` 단위로 훑었는데, 이런 문자는 `char` 두 개를 차지하고 그중 이미 나온 절반은 빠졌습니다. 그래서 U+1F600 뒤에 나온 U+1F603은 대체 문자 U+FFFD로 저장되었고, 그 파일로 만든 폰트 아틀라스에는 그 문자가 없었습니다. 이제 테이블에서 모은 것이든 직접 입력한 문자이든 저마다 온전하게 한 번씩 저장되고, 드로어가 보여 주는 개수도 이를 하나로 셉니다. 이런 문자가 없는 파일은 바뀌지 않습니다.
+- Localization Data Exporter가 테이블이 루트 클래스와, 또는 엔트리가 자기 테이블의 클래스와 이름이 같아도 컴파일되는 스크립트를 저장합니다(#658). 클래스 이름이 `GameText`이면 테이블 `GameText`가 자기가 속한 클래스와 이름이 같은 필드가 되어, 저장한 스크립트가 자기 어셈블리의 컴파일을, 대개는 프로젝트 전체의 컴파일을 깨뜨렸습니다. 클래스 이름이 `Game`일 때 테이블 `Over`의 엔트리 `GameOver`도 그랬습니다. 이제 그런 이름에는 `GameText2`처럼 번호가 붙고, 겹치지 않는 이름은 바뀌지 않습니다.
+
+## [addressables/0.3.0] - 2026-12-24
+
+### 수정됨
+- await한 로드나 다운로드가 실패하면 Addressables가 보고한 예외를 던집니다(#612, #629). 지금까지 `LoadAssetAsync`, `LoadAssetsAsync`, `LoadAssetsWithKeysAsync`는 null을 반환했고, `LoadAssetHandleAsync`는 예외를 던진다는 문서와 달리 유효하지 않은 핸들을 반환했으며, `DownloadDependenciesAsync`는 다운로드가 성공한 것처럼 끝났습니다. 같은 로드를 기다리는 호출자는 모두 예외를 받고, 다운로드는 `autoReleaseHandle` 설정과 관계없이 예외를 던집니다. await한 결과가 null인지로 로드 실패를 확인하던 코드는 대신 예외를 잡아야 합니다. 키가 해제된 뒤에 성공한 로드는 전과 같이 null을, `LoadAssetHandleAsync`라면 유효하지 않은 핸들을 반환합니다. 없는 키에 대한 `InvalidKeyException` 같은 원인은 내부 예외에 들어 있을 수 있으며, 실패한 `LoadAssetsWithKeys` 로드도 이제 원인을 그곳에 남깁니다. 콜백 형태는 전과 같이 null을 넘기고, `LoadAssetsWithKeysAsync`는 맞는 에셋이 없는 키에 대해 전과 같이 빈 딕셔너리를 반환합니다.
+- Addressable Group Data Exporter가 자신이 더하는 이름과 겹치는 이름이 있어도 컴파일되는 스크립트를 저장합니다(#631). 이름이 `All`인 라벨, 루트 클래스(기본값 `AddressableGroups`)와 이름이 같은 그룹, 그리고 자기 스크립트가 라벨 스크립트를 덮어쓰던, `Labels`라는 이름의 그룹에는 이제 `All2`처럼 번호가 붙습니다. 겹치지 않는 이름은 바뀌지 않습니다.
+
+## [di/0.2.1] - 2026-12-24
+
+### 수정됨
+- UniTask 경로로 준비하는 도중에 파괴된 코어가 `CoreRoot`에서 빠지고 자기 스코프를 해제합니다(#619). `PrepareCoreAsync`가 `cancelImmediately: true`나 `AttachExternalCancellation(token)`을 쓸 때처럼 `Cancel` 호출 안에서 끝나는 방식으로 기다리면, `CoreBase.OnDestroy`가 그 전에 `NullReferenceException`을 던졌습니다. 그래서 코어의 서비스가 해제되지 않았고, 코어의 씬을 다시 로드하면 "Core is already exist"가 기록되고 새 코어는 초기화되지 않은 채 남았습니다.
+
 ## [steam/0.4.0] - 2026-11-25
 
 ### 추가됨
