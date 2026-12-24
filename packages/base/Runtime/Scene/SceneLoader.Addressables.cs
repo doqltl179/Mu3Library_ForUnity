@@ -16,7 +16,6 @@ namespace Mu3Library.Scene
             public bool IsAddressables;
             public AsyncOperationHandle<SceneInstance> AddressablesHandle;
             public AsyncOperation ActivationOperation;
-            public bool AutoReleaseHandle;
             public string FailureMessage;
         }
 
@@ -60,7 +59,7 @@ namespace Mu3Library.Scene
 
         public void UnloadAdditiveSceneWithAddressables(string key, bool autoReleaseHandle = true)
         {
-            TryStartUnloadAdditiveSceneWithAddressables(key, autoReleaseHandle);
+            TryStartUnloadAdditiveSceneWithAddressables(key);
         }
 
         private bool TryPreloadSingleSceneWithAddressables(string key, bool autoActivate)
@@ -138,7 +137,7 @@ namespace Mu3Library.Scene
             return ActivatePreloadedAdditiveScene(key, isAwaited);
         }
 
-        private bool TryStartUnloadAdditiveSceneWithAddressables(string key, bool autoReleaseHandle, bool isAwaited = false)
+        private bool TryStartUnloadAdditiveSceneWithAddressables(string key, bool isAwaited = false)
         {
             if (string.IsNullOrEmpty(key))
             {
@@ -158,8 +157,9 @@ namespace Mu3Library.Scene
 
             Debug.Log($"Addressable additive scene unload start. key: {key}");
 
-            AsyncOperationHandle<SceneInstance> unloadHandle = Addressables.UnloadSceneAsync(handle, autoReleaseHandle);
-            SceneOperation operation = CreateAddressablesUnloadOperation(key, unloadHandle, handle, autoReleaseHandle);
+            // The loader gives the unload handle to nobody, so Addressables always releases it.
+            AsyncOperationHandle<SceneInstance> unloadHandle = Addressables.UnloadSceneAsync(handle, autoReleaseHandle: true);
+            SceneOperation operation = CreateAddressablesUnloadOperation(key, unloadHandle, handle);
             operation.UnityScene = handle.Result.Scene;
             _unloadAdditiveAddressablesSceneOperations.Add(key, operation);
             EmitStatusChanged(operation, force: true);
@@ -182,7 +182,6 @@ namespace Mu3Library.Scene
                 Phase = ScenePhase.Preloading,
                 Progress = 0f,
                 LastReportedProgress = -1f,
-                AutoReleaseHandle = false,
             };
 
             TrackAddressablesCompletion(handle, operation);
@@ -193,8 +192,7 @@ namespace Mu3Library.Scene
         private SceneOperation CreateAddressablesUnloadOperation(
             string key,
             AsyncOperationHandle<SceneInstance> handle,
-            AsyncOperationHandle<SceneInstance> loadedHandle,
-            bool autoReleaseHandle)
+            AsyncOperationHandle<SceneInstance> loadedHandle)
         {
             SceneOperation operation = new SceneOperation
             {
@@ -210,7 +208,6 @@ namespace Mu3Library.Scene
                 Phase = ScenePhase.Unloading,
                 Progress = 0f,
                 LastReportedProgress = -1f,
-                AutoReleaseHandle = autoReleaseHandle,
             };
 
             TrackAddressablesCompletion(handle, operation);

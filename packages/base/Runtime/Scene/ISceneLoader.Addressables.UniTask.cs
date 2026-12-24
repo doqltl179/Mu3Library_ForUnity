@@ -12,6 +12,8 @@ namespace Mu3Library.Scene
         public UniTask<bool> PreloadAdditiveSceneWithAddressablesAsync(string key);
         public UniTask<bool> ActivateAdditiveSceneWithAddressablesAsync(string key);
         public UniTask<bool> LoadAdditiveSceneWithAddressablesAsync(string key);
+
+        /// <inheritdoc cref="UnloadAdditiveSceneWithAddressables"/>
         public UniTask<bool> UnloadAdditiveSceneWithAddressablesAsync(string key, bool autoReleaseHandle = true);
     }
 }

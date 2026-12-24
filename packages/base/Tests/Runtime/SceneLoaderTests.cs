@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text.RegularExpressions;
 #if MU3LIBRARY_UNITASK_SUPPORT
 using Cysharp.Threading.Tasks;
@@ -12,6 +13,7 @@ using UnityEngine;
 #if MU3LIBRARY_ADDRESSABLES_SUPPORT
 using UnityEngine.AddressableAssets;
 using UnityEngine.AddressableAssets.ResourceLocators;
+using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.ResourceManagement.ResourceLocations;
 using UnityEngine.ResourceManagement.ResourceProviders;
 #endif
@@ -304,19 +306,8 @@ namespace Mu3Library.Tests
         [UnityTest]
         public IEnumerator AwaitedLoadWithAddressables_RightAfterAPreload_IsRejectedUntilTheActivation()
         {
-            var initialization = Addressables.InitializeAsync(false);
-            yield return initialization;
-            Addressables.Release(initialization);
-
-            // Addressables loads a scene that is in no bundle by its asset path in the editor.
-            ResourceLocationMap locator = new(nameof(SceneLoaderTests));
-            foreach (string scene in new[] { SceneA, SceneB })
-            {
-                locator.Add(scene, new ResourceLocationBase(
-                    scene, PathOf(scene), typeof(SceneProvider).FullName, typeof(SceneInstance)));
-            }
-
-            Addressables.AddResourceLocator(locator);
+            yield return InitializeAddressables();
+            ResourceLocationMap locator = AddSceneLocator();
             try
             {
                 _loader.PreloadAdditiveSceneWithAddressables(SceneB);
@@ -347,6 +338,70 @@ namespace Mu3Library.Tests
             SceneCommandType.ActivateAdditive => _loader.ActivateAdditiveSceneAsync(scene),
             _ => _loader.UnloadAdditiveSceneAsync(scene),
         };
+#endif
+
+#if MU3LIBRARY_ADDRESSABLES_SUPPORT
+        private static IEnumerator InitializeAddressables()
+        {
+            var initialization = Addressables.InitializeAsync(false);
+            yield return initialization;
+            Addressables.Release(initialization);
+        }
+
+        /// <summary>
+        /// Makes both scenes addressable under their names. Addressables loads a scene that is in no
+        /// <br/> bundle by its asset path in the editor.
+        /// </summary>
+        private static ResourceLocationMap AddSceneLocator()
+        {
+            ResourceLocationMap locator = new(nameof(SceneLoaderTests));
+            foreach (string scene in new[] { SceneA, SceneB })
+            {
+                locator.Add(scene, new ResourceLocationBase(
+                    scene, PathOf(scene), typeof(SceneProvider).FullName, typeof(SceneInstance)));
+            }
+
+            Addressables.AddResourceLocator(locator);
+            return locator;
+        }
+
+        /// <summary>
+        /// The handle of the unload that runs for the scene. The loader gives it to nobody, so only
+        /// <br/> its private state tells whether it was released.
+        /// </summary>
+        private AsyncOperationHandle<SceneInstance> UnloadHandleOf(string scene)
+        {
+            FieldInfo operations = typeof(SceneLoader).GetField(
+                "_unloadAdditiveAddressablesSceneOperations", BindingFlags.Instance | BindingFlags.NonPublic);
+            object operation = ((IDictionary)operations.GetValue(_loader))[scene];
+            return (AsyncOperationHandle<SceneInstance>)operation.GetType().GetField("AddressablesHandle").GetValue(operation);
+        }
+
+        [UnityTest]
+        public IEnumerator UnloadAdditiveSceneWithAddressables_Unloaded_ReleasesTheUnloadHandle(
+            [Values(true, false)] bool autoReleaseHandle)
+        {
+            yield return InitializeAddressables();
+            ResourceLocationMap locator = AddSceneLocator();
+            try
+            {
+                _loader.LoadAdditiveSceneWithAddressables(SceneA);
+                yield return RunUntilLoaded(SceneA, isAdditive: true);
+
+                _loader.UnloadAdditiveSceneWithAddressables(SceneA, autoReleaseHandle);
+                AsyncOperationHandle<SceneInstance> handle = UnloadHandleOf(SceneA);
+                Assert.IsTrue(handle.IsValid(), "The unload runs.");
+
+                yield return RunUntil(() => PhaseOf(SceneA, isAdditive: true) == ScenePhase.None, "scene A was unloaded");
+
+                Assert.IsFalse(SceneManager.GetSceneByName(SceneA).isLoaded);
+                Assert.IsFalse(handle.IsValid(), "Nobody else can release the handle.");
+            }
+            finally
+            {
+                Addressables.RemoveResourceLocator(locator);
+            }
+        }
 #endif
 
         [UnityTest]

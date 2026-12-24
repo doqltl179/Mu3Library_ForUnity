@@ -63,7 +63,7 @@ namespace Mu3Library.Scene
         {
             return RunSceneCommandAsync(
                 key,
-                startCommand: name => TryStartUnloadAdditiveSceneWithAddressables(name, autoReleaseHandle, isAwaited: true),
+                startCommand: name => TryStartUnloadAdditiveSceneWithAddressables(name, isAwaited: true),
                 isCompleted: IsAdditiveSceneUnloaded,
                 findOperation: FindAdditiveSceneUnload);
         }
