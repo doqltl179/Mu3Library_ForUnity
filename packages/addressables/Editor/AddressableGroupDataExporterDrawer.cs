@@ -89,8 +89,12 @@ namespace Mu3Library.Editor.Window.Drawer
 
         private void RefreshData()
         {
+            RefreshData(AddressableAssetSettingsDefaultObject.Settings);
+        }
+
+        internal void RefreshData(AddressableAssetSettings settings)
+        {
             _groups = new List<AddressableAssetGroup>();
-            AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.Settings;
             if (settings != null)
             {
                 _groups = settings.groups
@@ -190,29 +194,39 @@ namespace Mu3Library.Editor.Window.Drawer
                 return;
             }
 
-            string className = GetClassName();
-            List<GeneratedGroup> generatedGroups = BuildGeneratedGroups();
-            Dictionary<string, string> labelIdentifiers = BuildIdentifierMap(
-                generatedGroups.SelectMany(group => group.Labels));
-            string labelsClassName = GetPascalCaseIdentifier(className + "Labels");
+            foreach (KeyValuePair<string, string> script in BuildScripts())
+                WriteGeneratedScript(systemPath, script.Key, script.Value);
+            AssetDatabase.Refresh();
+            Debug.Log($"Addressable scripts generated. folder: {systemPath}");
+        }
 
-            WriteGeneratedScript(
-                systemPath,
+        /// <summary>
+        /// Builds the scripts to write, each under the name of the class it holds.
+        /// </summary>
+        internal List<KeyValuePair<string, string>> BuildScripts()
+        {
+            var scripts = new List<KeyValuePair<string, string>>();
+            string className = GetClassName();
+            List<GeneratedGroup> generatedGroups = BuildGeneratedGroups(className);
+            string labelsClassName = GetPascalCaseIdentifier(className + "Labels");
+            Dictionary<string, string> labelIdentifiers = BuildLabelIdentifiers(
+                generatedGroups.SelectMany(group => group.Labels),
+                labelsClassName);
+
+            scripts.Add(new KeyValuePair<string, string>(
                 labelsClassName,
-                BuildLabelsScriptBody(labelsClassName, labelIdentifiers));
+                BuildLabelsScriptBody(labelsClassName, labelIdentifiers)));
 
             foreach (GeneratedGroup group in generatedGroups)
             {
                 string groupClassName = GetPascalCaseIdentifier(className + group.Identifier);
-                WriteGeneratedScript(
-                    systemPath,
+                scripts.Add(new KeyValuePair<string, string>(
                     groupClassName,
-                    BuildGroupScriptBody(groupClassName, group, labelsClassName, labelIdentifiers));
+                    BuildGroupScriptBody(groupClassName, group, labelsClassName, labelIdentifiers)));
             }
 
-            WriteGeneratedScript(systemPath, className, BuildRootScriptBody(className, generatedGroups));
-            AssetDatabase.Refresh();
-            Debug.Log($"Addressable scripts generated. folder: {systemPath}");
+            scripts.Add(new KeyValuePair<string, string>(className, BuildRootScriptBody(className, generatedGroups)));
+            return scripts;
         }
 
         private void WriteGeneratedScript(string systemPath, string fileName, string body)
@@ -224,10 +238,10 @@ namespace Mu3Library.Editor.Window.Drawer
             Debug.Log($"Addressable script generated. path: {filePath}");
         }
 
-        private List<GeneratedGroup> BuildGeneratedGroups()
+        private List<GeneratedGroup> BuildGeneratedGroups(string className)
         {
             var generatedGroups = new List<GeneratedGroup>();
-            var usedIdentifiers = new HashSet<string>();
+            var usedIdentifiers = new HashSet<string> { "Labels" };
             foreach (AddressableAssetGroup group in _groups)
             {
                 string identifier = MakeUniqueIdentifier(group.Name, usedIdentifiers);
@@ -252,7 +266,7 @@ namespace Mu3Library.Editor.Window.Drawer
                 generatedGroups.Add(new GeneratedGroup(group.Name, identifier, generatedEntries, labels));
             }
 
-            var usedRootIdentifiers = new HashSet<string> { "All" };
+            var usedRootIdentifiers = new HashSet<string> { "All", className };
             foreach (GeneratedGroup group in generatedGroups)
                 group.RootIdentifier = MakeUniqueIdentifier(group.Name, usedRootIdentifiers);
             return generatedGroups;
@@ -525,12 +539,12 @@ namespace Mu3Library.Editor.Window.Drawer
                 : ScriptIdentifier.ToPublicMember(ScriptIdentifier.Sanitize(_scriptClassName.Trim()));
         }
 
-        private Dictionary<string, string> BuildIdentifierMap(IEnumerable<string> values)
+        private Dictionary<string, string> BuildLabelIdentifiers(IEnumerable<string> labels, string labelsClassName)
         {
             var map = new Dictionary<string, string>();
-            var usedIdentifiers = new HashSet<string>();
-            foreach (string value in values.Where(value => !string.IsNullOrEmpty(value)).Distinct().OrderBy(value => value))
-                map[value] = MakeUniqueIdentifier(value, usedIdentifiers);
+            var usedIdentifiers = new HashSet<string> { "All", labelsClassName };
+            foreach (string label in labels.Where(label => !string.IsNullOrEmpty(label)).Distinct().OrderBy(label => label))
+                map[label] = MakeUniqueIdentifier(label, usedIdentifiers);
             return map;
         }
 

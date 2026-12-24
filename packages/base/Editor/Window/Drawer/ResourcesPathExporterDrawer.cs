@@ -105,15 +105,18 @@ namespace Mu3Library.Editor.Window.Drawer
         }
 
         private void RefreshData()
+            => RefreshData(AssetDatabase.GetAllAssetPaths());
+
+        internal void RefreshData(IEnumerable<string> assetPaths)
         {
-            _entries = CollectResourceEntries();
+            _entries = CollectResourceEntries(assetPaths);
             _isDataLoaded = true;
         }
 
-        private static List<ResourceEntry> CollectResourceEntries()
+        private static List<ResourceEntry> CollectResourceEntries(IEnumerable<string> assetPaths)
         {
             const string resourcesFolder = "/Resources/";
-            return AssetDatabase.GetAllAssetPaths()
+            return assetPaths
                 .Where(p => p.StartsWith("Assets/") && p.Contains(resourcesFolder))
                 .Where(p => !AssetDatabase.IsValidFolder(p))
                 .Select(p =>
@@ -242,26 +245,28 @@ namespace Mu3Library.Editor.Window.Drawer
             Debug.Log($"Resources path script generated. path: {filePath}");
         }
 
-        private bool TryBuildScriptBody(string className, out string scriptBody, out string error)
+        internal bool TryBuildScriptBody(string className, out string scriptBody, out string error)
         {
             var byRoot = _entries.GroupBy(e => e.ResourcesRoot).OrderBy(g => g.Key).ToList();
 
             List<object> classContent;
             if (byRoot.Count == 1)
             {
-                classContent = BuildFolderContent(BuildTree(byRoot[0]));
+                classContent = BuildFolderContent(BuildTree(byRoot[0]), className);
             }
             else
             {
                 classContent = new List<object>();
+                var usedNames = new HashSet<string> { className };
                 foreach (var group in byRoot)
                 {
                     string parentDir = Path.GetFileName(Path.GetDirectoryName(group.Key)) ?? "Root";
-                    string rootClassName = SanitizeIdentifier(parentDir);
+                    FolderNode root = BuildTree(group);
+                    string rootClassName = MakeFolderClassName(parentDir, root, "", usedNames);
                     classContent.Add(new ScriptBuilder.CodeBlock
                     {
                         Header = $"public static class {rootClassName}",
-                        Content = BuildFolderContent(BuildTree(group))
+                        Content = BuildFolderContent(root, rootClassName)
                     });
                 }
             }
@@ -318,10 +323,12 @@ namespace Mu3Library.Editor.Window.Drawer
             return root;
         }
 
-        private static List<object> BuildFolderContent(FolderNode node, string folderPath = "")
+        private static List<object> BuildFolderContent(FolderNode node, string className, string folderPath = "")
         {
             var content = new List<object>();
             var fieldNames = new List<string>();
+            HashSet<string> usedNames = GetAddedMemberNames(node, folderPath);
+            usedNames.Add(className);
 
             if (!string.IsNullOrEmpty(folderPath))
             {
@@ -331,7 +338,7 @@ namespace Mu3Library.Editor.Window.Drawer
 
             foreach (var kvp in node.Assets)
             {
-                string identifier = SanitizeIdentifier(kvp.Value.ResourcePath);
+                string identifier = MakeUniqueIdentifier(kvp.Value.ResourcePath, usedNames);
                 string resPath = kvp.Value.ResourcePath;
                 string assetName = kvp.Value.Name;
                 content.Add($"public static readonly ResourcePathData {identifier} = new ResourcePathData(\"{resPath}\", \"{assetName}\");");
@@ -355,9 +362,9 @@ namespace Mu3Library.Editor.Window.Drawer
 
             foreach (var kvp in node.Subfolders)
             {
-                string childClassName = SanitizeIdentifier(kvp.Key);
                 string childPath = string.IsNullOrEmpty(folderPath) ? kvp.Key : $"{folderPath}/{kvp.Key}";
-                List<object> childContent = BuildFolderContent(kvp.Value, childPath);
+                string childClassName = MakeFolderClassName(kvp.Key, kvp.Value, childPath, usedNames);
+                List<object> childContent = BuildFolderContent(kvp.Value, childClassName, childPath);
                 content.Add(new ScriptBuilder.CodeBlock
                 {
                     Header = $"public static class {childClassName}",
@@ -366,6 +373,44 @@ namespace Mu3Library.Editor.Window.Drawer
             }
 
             return content;
+        }
+
+        /// <summary>
+        /// The names of the members <see cref="BuildFolderContent"/> adds to the class of a folder besides its assets and subfolders.
+        /// </summary>
+        private static HashSet<string> GetAddedMemberNames(FolderNode node, string folderPath)
+        {
+            var names = new HashSet<string>();
+            if (!string.IsNullOrEmpty(folderPath))
+                names.Add("FolderPath");
+            if (node.Assets.Count > 0)
+                names.Add("All");
+            return names;
+        }
+
+        /// <summary>
+        /// Names the class of a folder apart from the names used beside it and from the members added to it.
+        /// </summary>
+        private static string MakeFolderClassName(string folderName, FolderNode node, string folderPath, ISet<string> usedNames)
+        {
+            HashSet<string> takenNames = GetAddedMemberNames(node, folderPath);
+            takenNames.UnionWith(usedNames);
+            string className = MakeUniqueIdentifier(folderName, takenNames);
+            usedNames.Add(className);
+            return className;
+        }
+
+        /// <summary>
+        /// Adds a number to a name that is already used, such as Player_2, and marks the result as used.
+        /// </summary>
+        private static string MakeUniqueIdentifier(string name, ISet<string> usedIdentifiers)
+        {
+            string baseIdentifier = SanitizeIdentifier(name);
+            string identifier = baseIdentifier;
+            int suffix = 2;
+            while (!usedIdentifiers.Add(identifier))
+                identifier = $"{baseIdentifier}_{suffix++}";
+            return identifier;
         }
 
         private static string SanitizeIdentifier(string name)

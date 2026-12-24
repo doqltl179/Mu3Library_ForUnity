@@ -81,7 +81,7 @@ While the game runs, the **Runtime Diagnostics** drawer of the DI package lists,
 
 ### Addressable Group Data Exporter
 
-Create the drawer with **Assets > Create > Mu3Library > Editor Window > Window Drawers > Addressable Group Data Exporter** and add it to the drawer list of a `Mu3Window`. Pick a script folder inside `Assets`; the namespace, the class name, which defaults to `AddressableGroups`, and a define symbol are optional. **Generate C# Scripts** writes a script of the labels, one script per group with an `EntryData` for each entry, its sub-entries nested inside it, and a root class that holds the groups as `GroupData`, so code reads an entry's address and labels without typing them.
+Create the drawer with **Assets > Create > Mu3Library > Editor Window > Window Drawers > Addressable Group Data Exporter** and add it to the drawer list of a `Mu3Window`. Pick a script folder inside `Assets`; the namespace, the class name, which defaults to `AddressableGroups`, and a define symbol are optional. **Generate C# Scripts** writes a script of the labels, one script per group with an `EntryData` for each entry, its sub-entries nested inside it, and a root class that holds the groups as `GroupData`, so code reads an entry's address and labels without typing them. A name that is already taken gets a number: the label `All` becomes `All2`, since `All` lists every label.
 
 A define symbol wraps every generated script in `#if` on that symbol, so the scripts compile only where it is defined.
 

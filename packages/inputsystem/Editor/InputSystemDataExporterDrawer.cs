@@ -220,7 +220,7 @@ namespace Mu3Library.Editor.Window.Drawer
             Debug.Log($"InputSystem name script generated. path: {filePath}");
         }
 
-        private bool TryBuildScriptBody(string className, out string scriptBody, out string error)
+        internal bool TryBuildScriptBody(string className, out string scriptBody, out string error)
         {
             var lines = new List<object>();
 
@@ -229,18 +229,20 @@ namespace Mu3Library.Editor.Window.Drawer
             lines.Add($"public const string Id = \"{_assetId}\";");
             lines.Add("");
 
+            var usedMapNames = new HashSet<string> { className, "Name", "Id" };
             foreach (InputActionMap map in _inputActionAsset.actionMaps)
             {
-                string mapClassName = SanitizeIdentifier(map.name);
+                string mapClassName = MakeUniqueIdentifier(map.name, usedMapNames);
                 var mapLines = new List<object>();
 
                 mapLines.Add($"public const string Name = \"{map.name}\";");
                 mapLines.Add($"public const string Id = \"{map.id}\";");
                 mapLines.Add("");
 
+                var usedActionNames = new HashSet<string> { mapClassName, "Name", "Id" };
                 foreach (InputAction action in map.actions)
                 {
-                    string actionClassName = SanitizeIdentifier(action.name);
+                    string actionClassName = MakeUniqueIdentifier(action.name, usedActionNames);
                     mapLines.Add(new ScriptBuilder.CodeBlock
                     {
                         Header = $"public static class {actionClassName}",
@@ -276,6 +278,19 @@ namespace Mu3Library.Editor.Window.Drawer
             }
 
             return ScriptBuilder.TryBuild(4, out scriptBody, out error, rootBlock);
+        }
+
+        /// <summary>
+        /// Adds a number to a name that is already used, such as Player_2, and marks the result as used.
+        /// </summary>
+        private static string MakeUniqueIdentifier(string name, ISet<string> usedIdentifiers)
+        {
+            string baseIdentifier = SanitizeIdentifier(name);
+            string identifier = baseIdentifier;
+            int suffix = 2;
+            while (!usedIdentifiers.Add(identifier))
+                identifier = $"{baseIdentifier}_{suffix++}";
+            return identifier;
         }
 
         private static string SanitizeIdentifier(string name)
