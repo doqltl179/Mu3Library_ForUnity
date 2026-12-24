@@ -15,6 +15,9 @@ This changelog tracks package release changes only. Repository development workf
 
 ## [Unreleased]
 
+### Fixed
+- Watermelon Game: the board picture stays on the walls and the touch area (#633). With a `BoardArea.Pivot` other than the center, the walls moved and the picture stayed in the center; `BoardArea.Fit(...)` now places the picture at the pivot too. After the screen was rotated or resized, `Prepare()` and a `BoardArea` that was enabled again laid out only the walls and the touch area for the new screen, and the picture kept its old size until `Fit()` or `SetBoardConfig` was called; both now fit the picture as well, also one that was placed by hand and never fitted. With the default pivot on a screen that does not change, a fitted board stays as it was.
+
 ## [base/0.33.0] - 2026-12-24
 
 ### Added

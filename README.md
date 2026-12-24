@@ -977,7 +977,7 @@ URP package (**Mu3 Library URP**):
 Watermelon Game package (**Mu3 Library Game - Watermelon**):
 - **Fruit item indexes**: The board configuration always contains 11 fruit entries, addressed by zero-based list index
 - **Item contact area**: The board-relative resize sizes the item collider, so an item index keeps the same contact area in every `BoardConfig`; `BoardItemInfo.ColliderScale` decides how much of the sprite that collider covers, `BoardItemInfo.ColliderOffset` moves it as a fraction of the collider diameter, and the sprite is drawn around the collider
-- **Board fitting**: `BoardArea.Fit(...)` fits the board sprite inside the configured camera viewport padding
+- **Board fitting**: `BoardArea.Fit(...)` fits the board sprite inside the configured camera viewport padding, at `BoardArea.Pivot` in the room left beside it, and `BoardController.Prepare()` fits it again for the screen as it is then
 - **Board collision boundaries**: `BoardArea.SetOutColliders()` creates or updates left, right, and bottom `BoxCollider2D` boundaries from the item-area viewport padding while keeping the top open
 - **Board-relative coordinate conversions**: `BoardArea` exposes world, screen, and local normalized-position conversions with initialization-safe `Try...` variants
 - **Board input**: `InputHandler` reads the Input System while the package is installed and Active Input Handling enables its backend, and the Input Manager otherwise; a press over UI starts no drag, `InputHandler.DragStartFilter` holds a press back by a project's own rule, and a drag taken away before it is released is canceled with the held item kept in hand
