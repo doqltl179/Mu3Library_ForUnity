@@ -17,7 +17,8 @@ namespace Mu3Library.Utility
     /// tick and a scene view or an inspector on the next, so a read there reports a screen that changed
     /// on every tick and leaves the listeners resizing what they own between two answers every frame.
     /// <see cref="ScreenSize"/> and <see cref="SafeArea"/> stay empty until the game reads the screen,
-    /// which is how a listener tells a screen it does not know yet from one it does.
+    /// which is how a listener tells a screen it does not know yet from one it does, and they are empty
+    /// again once the game quits.
     /// </para>
     /// </summary>
     public static class ScreenChangeNotifier
@@ -50,6 +51,17 @@ namespace Mu3Library.Utility
             // Subscribing twice is what a domain reload that was turned off would cause.
             Application.onBeforeRender -= Read;
             Application.onBeforeRender += Read;
+            Application.quitting -= Clear;
+            Application.quitting += Clear;
+        }
+
+        // Leaving play mode reloads no domain, so the last screen would stay in edit mode. Unity raises
+        // quitting before it enables the edit mode objects, so a listener that reads the screen in
+        // OnEnable finds it empty.
+        private static void Clear()
+        {
+            _screenSize = Vector2Int.zero;
+            _safeArea = Rect.zero;
         }
 
         private static void Read()
