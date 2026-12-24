@@ -459,6 +459,13 @@ namespace Mu3Library.Game.WatermelonGame.Tests
         public static void SendOnEnable(MonoBehaviour component)
             => SendCallback(component, "OnEnable");
 
+        /// <summary>
+        /// Sends OnDestroy to a component the way play mode does when its scene is unloaded;
+        /// <br/> edit mode only does it for components that run in edit mode.
+        /// </summary>
+        public static void SendOnDestroy(MonoBehaviour component)
+            => SendCallback(component, "OnDestroy");
+
         private static void SendCallback(MonoBehaviour component, string methodName)
         {
             MethodInfo method = null;

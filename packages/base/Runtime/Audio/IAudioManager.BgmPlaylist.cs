@@ -20,8 +20,15 @@ namespace Mu3Library.Audio
         public void PlayBgmPlaylist(AudioClip[] clips, int loopCount, bool shuffle, float interval);
 
         /// <summary>
-        /// Stops the active BGM playlist and the current track.
+        /// Stops the active BGM playlist and the current track, also one that no playlist plays.
         /// </summary>
         public void StopBgmPlaylist();
+        /// <summary>
+        /// Stops the BGM playlist that was started with <paramref name="clips"/>, the same array and not
+        /// an equal one. Once it has ended or another BGM has replaced it, nothing is stopped, so a system
+        /// that shares the manager can stop its own playlist only.
+        /// An implementation that does not define this method stops the BGM whatever plays.
+        /// </summary>
+        public void StopBgmPlaylist(AudioClip[] clips) => StopBgmPlaylist();
     }
 }

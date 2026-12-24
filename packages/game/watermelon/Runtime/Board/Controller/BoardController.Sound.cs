@@ -85,10 +85,16 @@ namespace Mu3Library.Game.WatermelonGame.Board
         }
 
         /// <summary>
-        /// True while the board is the one playing the BGM playlist, so it only ever stops a
-        /// <br/> playlist it started itself on a manager it shares with the rest of the project.
+        /// True from the moment the board starts its BGM until it stops it. The project can have put
+        /// <br/> on other music on the manager in the meantime, which <see cref="StopBoardBgm"/> leaves
+        /// <br/> playing.
         /// </summary>
         protected bool _isBoardBgmPlaying;
+
+        /// <summary>
+        /// The array the board started its BGM playlist with, null while it started none.
+        /// </summary>
+        private AudioClip[] _boardBgmClips;
 
         /// <summary>
         /// The merge clip the next merge in the running combo plays, -1 while no combo is running.
@@ -232,12 +238,13 @@ namespace Mu3Library.Game.WatermelonGame.Board
                 soundConfig.BgmShuffle,
                 soundConfig.BgmTrackInterval);
 
+            _boardBgmClips = clips;
             _isBoardBgmPlaying = true;
         }
 
         /// <summary>
-        /// Stops the board BGM playlist, and only that one. A playlist the board never started
-        /// <br/> belongs to the project, so a shared manager is left playing.
+        /// Stops the board BGM playlist, and only that one. Music the project put on, before or after
+        /// <br/> the board started its playlist, is left playing.
         /// </summary>
         protected virtual void StopBoardBgm()
         {
@@ -248,8 +255,19 @@ namespace Mu3Library.Game.WatermelonGame.Board
 
             _isBoardBgmPlaying = false;
 
+            AudioClip[] clips = _boardBgmClips;
+            _boardBgmClips = null;
+
             IAudioManager audioManager = AudioManager;
-            audioManager?.StopBgmPlaylist();
+            if (clips != null)
+            {
+                audioManager?.StopBgmPlaylist(clips);
+            }
+            else
+            {
+                // A subclass started music of its own in StartBoardBgm and raised the flag for it.
+                audioManager?.StopBgmPlaylist();
+            }
         }
         #endregion
 
