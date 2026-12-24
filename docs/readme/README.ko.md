@@ -62,31 +62,31 @@
 3. 다음 URL 중 하나를 입력:
    ```
     # Base 패키지
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/base#base/v0.32.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/base#base/v0.33.0
 
     # Notifications 패키지
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/notifications#notifications/v0.1.0
 
     # Input System 패키지 (먼저 Base 설치)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/inputsystem#inputsystem/v0.1.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/inputsystem#inputsystem/v0.1.1
 
     # Localization 패키지 (먼저 Base 설치)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/localization#localization/v0.1.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/localization#localization/v0.1.1
 
     # Addressables 패키지 (먼저 Base 설치)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/addressables#addressables/v0.2.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/addressables#addressables/v0.3.0
 
     # DI 패키지 (먼저 Base 설치)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/di#di/v0.2.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/di#di/v0.2.1
 
     # Steam 패키지 (먼저 Steamworks.NET과 Base 설치)
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/steam#steam/v0.4.0
 
     # URP 패키지 (먼저 Base 설치)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/urp#urp/v0.5.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/urp#urp/v0.5.1
 
     # Watermelon Game 패키지 (먼저 Base 설치)
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/game/watermelon#game/watermelon/v0.8.1
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/game/watermelon#game/watermelon/v0.8.2
    ```
 
 URP와 Watermelon Game은 각각 Base에 의존하므로, 어느 쪽이든 Base를 먼저 설치합니다. Watermelon Game에는 URP가 필요하지 않습니다.

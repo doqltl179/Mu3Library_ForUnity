@@ -6,6 +6,10 @@ Detailed per-release notes live in the repository root `CHANGELOG.md` under the 
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-24
+
+- See `urp/0.5.1` in the repository root `CHANGELOG.md`. Highlights: `CameraStackSetter` no longer warns when it adds a camera right after the last one of the stack, such as the first camera of an empty stack.
+
 ## [0.5.0] - 2026-11-20
 
 - See `urp/0.5.0` in the repository root `CHANGELOG.md`. Highlights: the package folder moved to `packages/urp`, so its Git URL takes `?path=packages/urp`; the ScreenEffect sample is removed; and the assembly no longer references `Mu3Library.DI`, so URP compiles without the DI package.

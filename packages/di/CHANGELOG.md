@@ -6,6 +6,10 @@ Detailed per-release notes live in the repository root `CHANGELOG.md` under the 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-24
+
+- See `di/0.2.1` in the repository root `CHANGELOG.md`. Highlights: a core destroyed while it prepares on the UniTask path leaves `CoreRoot` and disposes its scope.
+
 ## [0.2.0] - 2026-11-22
 
 - See `di/0.2.0` in the repository root `CHANGELOG.md`. Highlights: `CoreBase` adds `RegisterClass<TService, TImpl>`, `RegisterInstance`, and `RegisterFactory`, so a core registers an implementation of its choice, an object set up outside the container, or a factory, with a lifetime and a key.

@@ -6,6 +6,10 @@ Detailed per-release notes live in the repository root `CHANGELOG.md` under the 
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-24
+
+- See `game/watermelon/0.8.2` in the repository root `CHANGELOG.md`. Highlights: the package now needs Base 0.33.0 or later, so update the two together; the board stops only its own BGM on an `AudioManager` it shares with the project; and an item handed out while the player already presses the board appears under the pointer.
+
 ## [0.8.1] - 2026-11-22
 
 - See `game/watermelon/0.8.1` in the repository root `CHANGELOG.md`. Highlights: the package no longer depends on the URP package, so a Built-in project installs Base and Watermelon Game only; the public API is unchanged.
