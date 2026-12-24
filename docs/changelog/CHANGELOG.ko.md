@@ -13,6 +13,43 @@ Mu3Library For Unity의 모든 주요 변경사항은 이 파일에 기록됩니
 
 ## [Unreleased]
 
+## [base/0.34.0] - 2026-12-25
+
+### 추가됨
+- Scene Loader: `ISceneLoader.ReloadSingleScene()`과 `ReloadSingleSceneAsync()`가 레벨을 다시 시작할 때처럼 현재 씬을 다시 로드합니다(#642). 현재 씬의 이름으로 부른 `LoadSingleScene`은 전과 같이 아무것도 로드하지 않고 이벤트도 발생시키지 않으므로, `OnSingleSceneLoaded`를 기다리는 로딩 화면은 열린 채로 남습니다. 이제 문서가 이를 설명합니다. 다시 로드할 때는 씬을 로드했던 방식 그대로, 곧 이름이나 Addressables 키로 로드하고 single 씬 로드의 이벤트를 발생시킵니다. 거부되면 새 `SceneCommandType.ReloadSingle`을 알립니다. `ISceneLoader`를 게임에서 직접 구현한 클래스도 그대로 컴파일됩니다. 이 메서드들은 정의하기 전까지 `NotSupportedException`을 던집니다.
+
+### 수정됨
+- README의 샘플 네 개가 흔한 흐름에서 제대로 동작합니다(#640). WebRequest 샘플은 익명 타입을 보냈는데, `JsonUtility`는 이를 `{}`로 씁니다. 이제 `[Serializable]` 클래스를 보냅니다. 음성 샘플은 플레이어마다 만든 `VoicePlayer`를 다음 게임까지 들고 있어서, 그 게임의 새 캐릭터에서는 소리가 나지 않았습니다. 이제 캐릭터가 사라지면 새로 만들고, 게임이나 세션이 끝나면 모두 비우며, 화자에게 캐릭터가 없는 동안 도착한 음성은 건너뜁니다. 상태 동기화 샘플은 이제 게임이 시작될 때 지난 게임의 상태를 비웁니다. 다음 게임에서 자기 자리로 돌아온 플레이어는 `OnGameStarted`를 받지만 `OnReturnedToLobby`는 받지 못해서, 같은 ID를 등록하는 데 실패했습니다. 디버그 콘솔 샘플은 이제 콘솔과 함께 뷰를 파괴합니다. 뷰는 씬을 로드해도 남아, 파괴된 오브젝트의 명령을 실행했습니다. 이 샘플을 복사해 쓴 게임에도 같은 변경이 필요합니다. 코드는 바뀌지 않았습니다.
+- 에디터: `Mu3Library/Update Package` 메뉴가 README의 방법대로 릴리스 태그로 설치한 패키지를 업데이트합니다(#639). 전에는 같은 태그를 다시 설치하고 업데이트가 끝났다고 로그를 남겨, 최신이 아닌 프로젝트가 최신처럼 보였습니다. 이제 Git으로 최신 릴리스 태그를 찾고, 패키지가 이미 그 버전이면 그렇다고 알립니다. 패키지마다 메뉴 항목이 있습니다. 전에는 Base, URP, Watermelon Game뿐이었습니다. `All`은 모든 패키지를 한 번에 업데이트합니다. 전에는 브랜치로 설치한 패키지가 있으면, 처음 몇 개가 에디터를 리로드시킨 뒤 메시지 없이 멈췄습니다. 이 메뉴는 Base에 들어 있으므로, Base 0.33.0 이하를 쓰는 프로젝트는 README의 URL로 한 번 직접 이 릴리스로 올려야 합니다.
+
+## [urp/0.6.0] - 2026-12-25
+
+### 변경됨
+- 패키지가 더 이상 Base에 의존하지 않습니다(#646). `package.json`에 `com.github.doqltl179.mu3library.base`가 더 이상 없고, `Mu3Library.URP` 어셈블리도 패키지의 어떤 코드도 쓰지 않던 `Mu3Library`를 더 이상 참조하지 않습니다. 스크린 이펙트나 카메라 스택 헬퍼만 필요한 프로젝트는 이제 URP 패키지만 설치합니다. Base를 설치한 프로젝트에는 Base가 그대로 남습니다. 프로젝트 자신의 `Packages/manifest.json`에 적혀 있기 때문입니다. 달리 쓰는 곳이 없으면 Base를 제거해도 되며, 그러면 `Mu3Library/Update Package` 메뉴도 함께 사라집니다. 이 패키지를 쓰는 코드는 고칠 필요가 없습니다.
+
+### 수정됨
+- `AfterRenderingPostProcessing`에서 그리는 패키지의 스크린 이펙트가 이제 스택의 모든 카메라에서 보입니다(#635). 베이스 카메라처럼 스택의 마지막이 아닌 카메라에서는 이펙트가 그려진 뒤 아무 메시지 없이 사라졌습니다. 이제 그런 카메라에서는 이미지 복사가 한 번 더 듭니다. `AfterRendering`에서는 단독 카메라와 스택의 마지막 카메라가 이미지를 이미 화면에 내보낸 뒤이므로 이펙트가 아무것도 그리지 않습니다. 이제 사용할 이벤트의 이름을 담은 경고를 한 번 남깁니다. 후처리 뒤에 `cameraColor`를 바꾸는 직접 만든 패스도 스택에서 같은 식으로 이미지를 잃습니다. `ScreenPassBase`를 상속하고 새 `BlitCameraColor(...)`로 그리세요. `IScreenEffect`의 문서 주석은 실제로 있는 메서드의 이름을 적고 `AfterRendering`을 쓰지 않도록 권하며, README는 이펙트가 보이려면 카메라에서 Post Processing을 켜야 한다고 설명합니다.
+
+## [game/watermelon/0.8.3] - 2026-12-25
+
+### 수정됨
+- 보드 그림이 벽과 터치 영역에서 벗어나지 않습니다(#633). `BoardArea.Pivot`이 중앙이 아니면 벽만 움직이고 그림은 중앙에 남았습니다. 이제 `BoardArea.Fit(...)`이 그림도 피벗에 맞춰 놓습니다. 화면을 회전하거나 크기를 바꾼 뒤, `Prepare()`와 다시 활성화된 `BoardArea`는 벽과 터치 영역만 새 화면에 맞춰 배치했고, 그림은 `Fit()`이나 `SetBoardConfig`를 호출할 때까지 이전 크기로 남았습니다. 이제 둘 다 그림도 맞추며, 손으로 배치하고 한 번도 맞춘 적이 없는 그림도 맞춥니다. 피벗이 기본값이고 화면이 바뀌지 않으면, 맞춰 둔 보드는 전과 같습니다.
+
+## [notifications/0.1.1] - 2026-12-25
+
+### 수정됨
+- `GetLastRespondedNotification`과 `GetLastRespondedNotificationAsync`가 앱을 시작한 직후의 첫 프레임들에 호출해도 응답합니다(#620). iOS에서, 그리고 빌드 타깃이 Android가 아닌 에디터의 플레이 모드에서는 콜백이 실행되지 않고 await도 끝나지 않았습니다. 그래서 알림으로 열렸는지를 시작하면서 묻는 게임은 끝없이 기다렸습니다. 그런 빌드 타깃의 에디터에서는 `RequestPermission`과 `RequestPermissionAsync`도 응답하지 않았습니다. 이제 Android 타깃에서처럼 곧바로 `Denied`로 응답합니다.
+
+## [localization/0.1.2] - 2026-12-25
+
+### 수정됨
+- 패키지 README와 문서 주석이 이제 `OnInitialized`, `Initialize`의 콜백, await한 `InitializeAsync`의 끝이 실패한 초기화 뒤에도 온다고 설명합니다(#641). README는 패키지가 초기화되면 콜백이 실행된다고 설명했으므로, 콜백에서 문자열을 읽는 코드가 실패를 놓칠 수 있었습니다. 콜백에서 `IsInitialized`를 읽거나 `InitializeWithResult`를 호출하세요. 코드는 바뀌지 않았습니다.
+
+## [addressables/0.3.1] - 2026-12-25
+
+### 수정됨
+- 패키지 README와 문서 주석이 이제 `OnInitialized`, `Initialize`의 콜백, await한 `InitializeAsync`의 끝이 실패한 초기화 뒤에도 온다고 설명합니다(#641). README는 패키지가 초기화되면 콜백이 실행된다고 설명했으므로, 콜백에서 에셋을 로드하는 코드가 실패를 놓칠 수 있었습니다. 콜백에서 `IsInitialized`를 읽거나 `InitializeWithResult`를 호출하세요. 코드는 바뀌지 않았습니다.
+
 ## [base/0.33.0] - 2026-12-24
 
 ### 추가됨

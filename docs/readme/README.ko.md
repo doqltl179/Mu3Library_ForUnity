@@ -82,14 +82,16 @@
     # Steam 패키지 (먼저 Steamworks.NET과 Base 설치)
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/steam#steam/v0.4.0
 
-    # URP 패키지 (먼저 Base 설치)
+    # URP 패키지
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/urp#urp/v0.6.0
 
     # Watermelon Game 패키지 (먼저 Base 설치)
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/game/watermelon#game/watermelon/v0.8.3
    ```
 
-URP와 Watermelon Game은 각각 Base에 의존하므로, 어느 쪽이든 Base를 먼저 설치합니다. Watermelon Game에는 URP가 필요하지 않습니다.
+Watermelon Game은 Base에 의존하므로 Base를 먼저 설치합니다. URP는 필요하지 않습니다.
+
+URP 패키지는 Universal Render Pipeline용 스크린 이펙트와 카메라 스택 헬퍼를 담습니다. 다른 Mu3Library 패키지는 필요하지 않습니다.
 
 Notifications 패키지는 Android와 iOS의 로컬 알림을 담습니다. 다른 Mu3Library 패키지는 필요하지 않습니다.
 
@@ -115,8 +117,17 @@ Steam 패키지는 멀티플레이가 없는 게임을 위해 Steam을 시작하
     - `packages/addressables/package.json` (먼저 Base 설치)
     - `packages/di/package.json` (먼저 Base 설치)
     - `packages/steam/package.json` (먼저 Steamworks.NET과 Base 설치)
-    - `packages/urp/package.json` (먼저 Base 설치)
+    - `packages/urp/package.json`
     - `packages/game/watermelon/package.json` (먼저 Base 설치)
+
+### 업데이트
+Base에 들어 있는 에디터 메뉴 `Mu3Library` > `Update Package`는 Git URL로 설치한 패키지를 업데이트하고 그 결과를 Console에 남깁니다. `All`은 설치된 Mu3Library 패키지를 모두 함께 업데이트하고, 나머지 항목은 각각 패키지 하나를 업데이트합니다.
+
+- 위의 URL처럼 릴리스 태그로 설치한 패키지는 최신 릴리스로 올라갑니다.
+- 브랜치로 설치한 패키지는 그 브랜치의 최신 커밋으로 올라갑니다.
+- 디스크에서 설치한 패키지는 그대로 남습니다. 대신 클론한 저장소를 업데이트하세요.
+
+Watermelon Game에 Base의 새 버전이 필요한 것처럼, 새 릴리스에는 다른 패키지의 더 새로운 버전이 필요할 수 있습니다. 하나만 업데이트하려는 것이 아니라면 `All`을 사용하세요.
 
 ## 📚 핵심 모듈
 
@@ -363,7 +374,12 @@ _sceneLoaderEventBus.OnSceneLoadFailed += info =>
 
 await _sceneLoader.LoadSingleSceneAsync("Main");
 await _sceneLoader.LoadSingleSceneWithAddressablesAsync("Sample_Addressables");
+
+// 레벨을 다시 시작합니다: 현재 씬을 다시 로드합니다.
+await _sceneLoader.ReloadSingleSceneAsync();
 ```
+
+이미 현재 씬인 씬을 그 이름이나 로드할 때 쓴 Addressables 키로 로드하면 씬은 그대로 남습니다. 아무것도 로드되지 않고 이벤트도 오지 않으며, await하는 형태는 곧바로 `true`를 반환합니다. 레벨을 다시 시작하려면 `ReloadSingleScene`이나 `ReloadSingleSceneAsync`를 사용하세요. 둘은 현재 씬을 로드했던 방식 그대로, 곧 이름이나 Addressables 키로 다시 로드하고 여느 single 씬 로드와 같은 이벤트를 발생시키므로, `OnSingleSceneLoaded`를 기다리는 로딩 화면이 닫힙니다. await하는 형태는 씬이 다시 로드되면 `true`를, 명령이 거부되거나 Addressables 로드가 실패하면 `false`를 반환합니다. 여느 single 씬 로드처럼 additive 씬은 언로드되고, 다른 씬이 로드 중이거나 프리로드되어 있거나 언로드 중이면 명령이 `Busy`로 거부됩니다. 현재 씬은 `CurrentSceneName`이 알려 주는 씬입니다. 로더가 만들어질 때 열려 있던 씬(대개 게임의 첫 씬)은 이름으로 로드되므로 빌드에 들어 있어야 합니다.
 
 이 이벤트들의 핸들러는 어느 것이든 다음 명령을 내려도 됩니다. 씬이 로드되면 다음 로드를, 프리로드되면 활성화를 시작하는 식입니다. 명령은 곧바로 적용되고 그 이벤트는 모든 구독자가 현재 이벤트를 받은 뒤에 이어지므로, 모두가 일어난 순서대로 이벤트를 받습니다. 명령에 대한 응답인 `OnSceneCommandRejected`만 호출 안에서 바로 옵니다.
 
@@ -452,6 +468,14 @@ _flow.Dispose();
 HTTP 요청을 간단하게 처리합니다.
 
 ```csharp
+// 요청 본문은 JsonUtility가 쓰므로 [Serializable] 클래스를 넘기세요. 익명 타입은 {}로 씁니다.
+[Serializable]
+public class ScoreRequest
+{
+    public string username;
+    public int score;
+}
+
 [Inject] private IWebRequestManager _webRequest;
 
 // GET 요청
@@ -461,8 +485,8 @@ _webRequest.Get<string>("https://api.example.com/data", response =>
 });
 
 // POST 요청
-var requestBody = new { username = "player", score = 100 };
-_webRequest.Post<object, ServerResponse>("https://api.example.com/submit", requestBody, response =>
+var requestBody = new ScoreRequest { username = "player", score = 100 };
+_webRequest.Post<ScoreRequest, ServerResponse>("https://api.example.com/submit", requestBody, response =>
 {
     Debug.Log($"Success: {response.message}");
 });
@@ -593,6 +617,7 @@ using UnityEngine;
 public class ConsoleSetup : MonoBehaviour
 {
     private DebugConsoleManager _console;
+    private DebugConsoleView _view;
 
     private void Awake()
     {
@@ -610,12 +635,21 @@ public class ConsoleSetup : MonoBehaviour
         _console.PlayerConsoleEnabled = _settings.AllowPlayerConsole;
         _console.OnProgressModified += commandName => _saveData.UsedConsole = true;
 
-        DebugConsoleView.Create(_console);   // ` 키로 엽니다
+        _view = DebugConsoleView.Create(_console);   // ` 키로 엽니다
     }
 
     private void GiveItem(int item, int count = 1) { /* ... */ }
 
-    private void OnDestroy() => _console.Dispose();
+    private void OnDestroy()
+    {
+        // Create가 만든 뷰는 씬을 로드해도 남으므로, 뷰가 그리는 콘솔과 함께 파괴합니다.
+        if (_view != null)
+        {
+            Destroy(_view.gameObject);
+        }
+
+        _console.Dispose();
+    }
 }
 ```
 
@@ -758,6 +792,16 @@ _manager.OnParticipantLeft += (participant, reason) =>
     }
 };
 
+// VoicePlayer는 게임의 캐릭터에서 재생하므로, 게임이나 세션이 끝나면 모두 비웁니다.
+_manager.OnReturnedToLobby += ClearVoicePlayers;
+_manager.OnStateChanged += change =>
+{
+    if (change.Current == SessionState.Offline)
+    {
+        ClearVoicePlayers();
+    }
+};
+
 // 눌러서 말하기.
 public void SetTalking(bool talking)
 {
@@ -784,10 +828,19 @@ foreach (VoicePlayer player in _voicePlayers.Values)
 
 private void OnVoice(MessageContext context, ReadOnlySpan<byte> payload)
 {
-    if (!_voicePlayers.TryGetValue(context.Sender, out VoicePlayer player))
+    if (!_voicePlayers.TryGetValue(context.Sender, out VoicePlayer player) || player.Source == null)
     {
+        player?.Dispose(); // 다른 레벨을 로드한 뒤처럼 캐릭터가 사라졌습니다
+        _voicePlayers.Remove(context.Sender);
+
         // 게임이 찾아오는, 화자 캐릭터에 붙은 AudioSource.
-        player = new VoicePlayer(VoiceSourceOf(context.Sender), _voice.VoiceSampleRate);
+        AudioSource source = VoiceSourceOf(context.Sender);
+        if (source == null)
+        {
+            return; // 게임이 끝난 뒤에 음성이 도착했을 때처럼 캐릭터가 없습니다
+        }
+
+        player = new VoicePlayer(source, _voice.VoiceSampleRate);
         _voicePlayers.Add(context.Sender, player);
     }
 
@@ -795,6 +848,16 @@ private void OnVoice(MessageContext context, ReadOnlySpan<byte> payload)
     {
         player.Write(samples);
     }
+}
+
+private void ClearVoicePlayers()
+{
+    foreach (VoicePlayer player in _voicePlayers.Values)
+    {
+        player.Dispose();
+    }
+
+    _voicePlayers.Clear();
 }
 ```
 - **상태 동기화**: `StateSyncManager`(`Mu3Library.Multiplayer.Sync`)는 바이트 예산 안에서 게임 상태를 모든 플레이어에게 똑같이 유지하므로, 매 프레임 상태가 바뀌는 시스템이 저마다 자기 메시지를 보내지 않아도 됩니다. 각 시스템은 `SyncState` 하위 클래스나 직접 구현한 `ISyncState`에서 상태에 무엇을 담고 얼마나 정밀하게 쓸지를 정하며, 상태 전체를 쓰는 방법과, 재정의한다면 바뀐 것만 쓰는 방법을 둡니다. 얼마를 언제 보낼지는 매니저가 정합니다. 매니저는 `StateSyncConfig.TickIntervalSeconds`(기본 1초에 20번)마다 바뀐 상태를 플레이어와 전송 방식마다 메시지 하나로 모으고, 각 플레이어에게 최대 `MaxBytesPerTick`(기본 512바이트)만큼 보냅니다. 들어가지 못한 상태는 이후 틱을 기다리며 우선순위와 기다린 시간에 따라 선택되고, 변경을 놓쳤거나 게임 중에 들어왔거나 자기 자리로 돌아온 플레이어는 상태 전체를 받습니다. 호스트는 자기가 소유한 상태를 보내고, 클라이언트 자신의 캐릭터처럼 클라이언트가 소유한 상태는 같은 예산 안에서 그 클라이언트에서 호스트로 간 뒤 다른 플레이어에게 전달됩니다. 기본값인 비신뢰 전송 상태는 `FullStateIntervalSeconds`(기본 1초)마다 전체로도 보내지므로, 업데이트를 잃은 사본도 따라잡습니다. 신뢰 전송 상태는 문처럼 가끔 바뀌는 상태에 맞습니다. 관심 필터를 쓰면 호스트는 가까이 있는 플레이어처럼 자기가 고른 플레이어에게만 상태를 보낼 수 있습니다. `TransformSync`는 트랜스폼의 위치와 회전을 양자화해 동기화하고, 각 사본을 업데이트 사이에서 부드럽게 움직입니다. 매니저는 게임이 진행되는 동안(`SessionState.InGame`) 동기화합니다. `CheckRateLimits`는 클라이언트가 보내는 양이 세션의 송신량 제한 안에 드는지 알려 주며, 매니저도 게임이 시작될 때마다 이를 확인해 들지 않으면 로그로 남깁니다. Multiplayer Debugger는 각 틱이 플레이어마다 보낸 것을 보여 줍니다.
@@ -811,6 +874,9 @@ _sync = new StateSyncManager(_manager, new StateSyncConfig(SyncMessage));
 // 게임이 시작되면 모든 플레이어가 같은 상태를 같은 ID로 등록합니다.
 _manager.OnGameStarted += startData =>
 {
+    // 다음 게임에서 자기 자리로 돌아온 플레이어는 지난 게임이 끝났다는 알림을 받지 못했습니다.
+    ClearSyncedStates();
+
     _transforms.Add(new TransformSync(1, _boss.transform));
     _sync.Register(_transforms[_transforms.Count - 1]); // 호스트가 보냅니다
     foreach (Participant participant in _manager.Participants)
@@ -973,11 +1039,12 @@ URP와 Watermelon Game 패키지의 주요 기능을 아래에 패키지별로 �
 
 URP 패키지 (**Mu3 Library URP**):
 - **Camera Stack Helper**: `Mu3Library.URP.Cam.CameraStackSetter`가 `SetCameraStackToMain(...)` 및 `SetCameraStack(...)` 헬퍼를 제공하여 임의의 URP overlay camera를 `Camera.main` 또는 명시적인 root camera stack에 넣고, 필요하면 삽입 인덱스를 제어할 수 있습니다.
+- **Screen effects**: `Mu3Library.URP.ScreenEffect.ScreenEffectManager`가 grayscale, gaussian blur, depth outline, shake 이펙트나 직접 만든 `IScreenEffect`를 선택한 카메라에 그립니다. **Post Processing**을 켠 카메라에서만 보입니다. `SetRenderPassEvent(...)`는 이펙트를 그리는 시점을 정합니다. 패키지의 이펙트에는 `BeforeRenderingPostProcessing`(기본값)이나 `AfterRenderingPostProcessing`을 사용하세요. 둘 다 단독 카메라와 스택의 모든 카메라에서 동작합니다. `AfterRendering`에서는 단독 카메라나 스택의 마지막 카메라의 이미지가 이미 화면에 나간 뒤이므로, 아무것도 그리지 않고 경고를 남깁니다. 직접 만든 패스도 `ScreenPassBase`를 상속하고 `BlitCameraColor(...)`로 그리면 똑같이 동작합니다. 후처리 뒤에 `cameraColor`를 바꾸기만 하는 패스는 스택의 마지막이 아닌 카메라에서 이미지를 잃습니다.
 
 Watermelon Game 패키지 (**Mu3 Library Game - Watermelon**):
 - **Fruit item indexes**: 보드 설정은 항상 11개의 과일 항목을 포함하며 0부터 시작하는 목록 index로 접근합니다.
 - **Item contact area**: 보드 기준 리사이즈가 아이템 collider 크기를 맞추므로 어떤 `BoardConfig`에서도 아이템 index별 접촉 영역이 같습니다. `BoardItemInfo.ColliderScale`은 collider가 sprite에서 차지하는 비율을, `BoardItemInfo.ColliderOffset`은 collider 지름 대비 비율로 그 중심을 정하며, sprite는 collider를 감싸도록 그려집니다.
-- **Board fitting**: `BoardArea.Fit(...)`으로 설정된 카메라 뷰포트 padding 안에 보드 스프라이트를 맞출 수 있습니다.
+- **Board fitting**: `BoardArea.Fit(...)`으로 설정된 카메라 뷰포트 padding 안에 보드 스프라이트를 맞출 수 있습니다. 보드는 옆에 남는 공간에서 `BoardArea.Pivot`이 정한 위치에 놓이고, `BoardController.Prepare()`는 그 시점의 화면에 맞춰 다시 맞춥니다.
 - **Board collision boundaries**: `BoardArea.SetOutColliders()`로 아이템 영역 viewport padding 기준의 left, right, bottom `BoxCollider2D` 경계를 생성·갱신할 수 있으며 top은 열려 있습니다.
 - **Board-relative coordinate conversions**: `BoardArea`는 world, screen, local 정규화 위치 변환과 초기화 안전성을 위한 `Try...` 변형을 제공합니다.
 - **Board input**: `InputHandler`는 Input System 패키지가 설치되어 있고 Active Input Handling이 그 백엔드를 켜면 Input System을, 그 밖에는 Input Manager를 읽습니다. UI 위에서 누른 입력은 드래그를 시작하지 않고, `InputHandler.DragStartFilter`로 프로젝트 자체 규칙에 따라 누름을 막을 수 있으며, 놓기 전에 빼앗긴 드래그는 들고 있는 아이템을 손에 둔 채 취소됩니다.
@@ -1028,7 +1095,7 @@ CameraStackSetter.SetCameraStack(targetCamera, _mvpManager.RenderCamera);
 - Addressables: `com.github.doqltl179.mu3library.addressables` (Base 의존)
 - DI: `com.github.doqltl179.mu3library.di` (Base 의존)
 - Steam: `com.github.doqltl179.mu3library.steam` (Base 의존, Steamworks.NET 필요)
-- URP: `com.github.doqltl179.mu3library.urp` (Base 의존)
+- URP: `com.github.doqltl179.mu3library.urp`
 - Watermelon Game: `com.github.doqltl179.mu3library.game.watermelon` (Base 의존)
 - 버전과 릴리스 노트: [변경 이력](../changelog/CHANGELOG.ko.md)
 
