@@ -124,7 +124,6 @@ namespace Mu3Library.IS
             action.Disable();
 
             InputActionRebindingExtensions.RebindingOperation rebind = null;
-            Action<InputEventPtr, InputDevice> cancelListener = null;
             try
             {
                 rebind = action.PerformInteractiveRebinding(bindingIndex);
@@ -169,7 +168,6 @@ namespace Mu3Library.IS
                 rebind = rebind
                     .OnComplete(op =>
                     {
-                        RemoveEventListener(cancelListener);
                         op.Dispose();
                         RestoreEnabledState(action, wasEnabled);
                         onComplete?.Invoke();
@@ -178,7 +176,6 @@ namespace Mu3Library.IS
                     })
                     .OnCancel(op =>
                     {
-                        RemoveEventListener(cancelListener);
                         op.Dispose();
                         RestoreEnabledState(action, wasEnabled);
                         onCancel?.Invoke();
@@ -189,10 +186,8 @@ namespace Mu3Library.IS
 
                 if (cancelControlCount > 1)
                 {
-                    // The Input System cancels through the last control only. This listens after the
-                    // rebind, which collects a control from an event and binds it in a later update.
-                    cancelListener = CreateCancelListener(rebind, cancellingThroughControls);
-                    InputSystem.onEvent += cancelListener;
+                    // The Input System cancels through the last control only.
+                    CancelThroughEach(rebind, cancellingThroughControls);
                 }
             }
             catch (Exception exception)
@@ -210,10 +205,28 @@ namespace Mu3Library.IS
             return rebind;
         }
 
-        private static Action<InputEventPtr, InputDevice> CreateCancelListener(InputActionRebindingExtensions.RebindingOperation rebind, InputControl[] controls)
+        /// <summary>
+        /// Cancels a started rebind through any of the controls. It hears an event after the rebind,
+        /// which only collects controls from it and binds one in a later update.
+        /// </summary>
+        private static void CancelThroughEach(InputActionRebindingExtensions.RebindingOperation rebind, InputControl[] controls)
         {
-            return (eventPtr, device) =>
+            // A caller may also end the rebind with its Dispose(), which calls nothing back but releases
+            // the list of candidates. With room made in that list here, its capacity is zero only once
+            // the rebind is over, however it ended.
+            InputControl anyControl = Array.Find(controls, control => control != null);
+            rebind.AddCandidate(anyControl, 0f);
+            rebind.RemoveCandidate(anyControl);
+
+            Action<InputEventPtr, InputDevice> listener = null;
+            listener = (eventPtr, device) =>
             {
+                if (rebind.candidates.Capacity == 0)
+                {
+                    InputSystem.onEvent -= listener;
+                    return;
+                }
+
                 if (!eventPtr.IsA<StateEvent>() && !eventPtr.IsA<DeltaStateEvent>())
                 {
                     return;
@@ -230,14 +243,7 @@ namespace Mu3Library.IS
                     }
                 }
             };
-        }
-
-        private static void RemoveEventListener(Action<InputEventPtr, InputDevice> listener)
-        {
-            if (listener != null)
-            {
-                InputSystem.onEvent -= listener;
-            }
+            InputSystem.onEvent += listener;
         }
 
         private static void RestoreEnabledState(InputAction action, bool wasEnabled)

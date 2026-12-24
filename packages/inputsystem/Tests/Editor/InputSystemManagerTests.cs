@@ -164,6 +164,25 @@ namespace Mu3Library.Tests
 
             Assert.AreEqual("<Keyboard>/j", _jump.bindings[0].overridePath);
             Assert.Zero(canceled, "The rebind was over before the cancel control was pressed.");
+            Assert.IsTrue(_keyboard.escapeKey.isPressed, "The press reaches the game again.");
+        }
+
+        [Test]
+        public void StartInteractiveRebind_DisposedWhileItRuns_LeavesTheCancelControlsAlone()
+        {
+            _manager.AddInputActionAsset(_asset, AssetId, enable: true);
+            int canceled = 0;
+
+            InputActionRebindingExtensions.RebindingOperation rebind = _manager.StartInteractiveRebind(
+                _jump,
+                0,
+                cancellingThroughControls: new InputControl[] { _keyboard.escapeKey, _gamepad.startButton },
+                onCancel: () => canceled++);
+            rebind.Dispose();
+            Press(Key.Escape);
+
+            Assert.Zero(canceled);
+            Assert.IsTrue(_keyboard.escapeKey.isPressed, "The press reaches the game again.");
         }
 
         private void Press(Key key)
