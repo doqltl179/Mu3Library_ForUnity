@@ -40,6 +40,7 @@ This changelog tracks package release changes only. Repository development workf
 - MVP: a sorting layer that is added between two play sessions is known in the next one, also in a project that enters Play Mode without a domain reload, as new projects do from Unity 6.6 on (#643). `MVPManager` kept the layers of the first session, so `SortingLayers` left the new one out, and a window on it counted as behind every other window for the focus and `CloseFocused`.
 - Utility: `ScreenChangeNotifier.ScreenSize` and `SafeArea` are empty again once the game quits, as their documentation says for edit mode (#643). The screen of the last play session stayed in the editor after Play Mode ended, so a `SafeRect` in edit mode could stay inset by its safe area.
 - URP: `CameraStackSetter` no longer warns `Stack index is out of range` for an index right after the last camera of the stack (#636). `SetCameraStackAsFirst` and `SetCameraStackToMainAsFirst` logged it for the first camera of an empty stack, which they added correctly. An index past that still warns and adds the camera last.
+- Scene Loader: `UnloadAdditiveSceneWithAddressables` and `UnloadAdditiveSceneWithAddressablesAsync` called with `autoReleaseHandle: false` release the handle of the unload too (#644). The loader gives that handle to nobody, so it stayed for the rest of the session. The argument changes nothing now, as its documentation says.
 
 ## [steam/0.4.0] - 2026-11-25
 
