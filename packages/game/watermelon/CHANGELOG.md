@@ -6,6 +6,10 @@ Detailed per-release notes live in the repository root `CHANGELOG.md` under the 
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-25
+
+- See `game/watermelon/0.8.3` in the repository root `CHANGELOG.md`. Highlights: the board picture stays on the walls and the touch area, with a `BoardArea.Pivot` other than the center and after the screen was rotated or resized.
+
 ## [0.8.2] - 2026-12-24
 
 - See `game/watermelon/0.8.2` in the repository root `CHANGELOG.md`. Highlights: the package now needs Base 0.33.0 or later, so update the two together; the board stops only its own BGM on an `AudioManager` it shares with the project; and an item handed out while the player already presses the board appears under the pointer.

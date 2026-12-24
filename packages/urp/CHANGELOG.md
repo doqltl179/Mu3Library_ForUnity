@@ -6,6 +6,10 @@ Detailed per-release notes live in the repository root `CHANGELOG.md` under the 
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
+- See `urp/0.6.0` in the repository root `CHANGELOG.md`. Highlights: the package no longer depends on Base; its screen effects at `AfterRenderingPostProcessing` show on every camera of a stack; and a pass of your own can draw the same way with `ScreenPassBase.BlitCameraColor(...)`.
+
 ## [0.5.1] - 2026-12-24
 
 - See `urp/0.5.1` in the repository root `CHANGELOG.md`. Highlights: `CameraStackSetter` no longer warns when it adds a camera right after the last one of the stack, such as the first camera of an empty stack.
