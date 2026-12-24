@@ -239,7 +239,7 @@ namespace Mu3Library.Game.WatermelonGame.Tests
 
         private readonly List<Object> _objects = new();
         private readonly List<Camera> _disabledSceneCameras = new();
-        private readonly RenderTexture _screen;
+        private RenderTexture _screen;
 
         public Camera Camera { get; }
         public Handler Input { get; }
@@ -282,12 +282,10 @@ namespace Mu3Library.Game.WatermelonGame.Tests
                 GameObject cameraObject = Track(new GameObject("TestBoardCamera") { tag = "MainCamera" });
                 cameraObject.transform.position = new Vector3(0.0f, 0.0f, -10.0f);
 
-                _screen = Track(new RenderTexture(ScreenWidth, ScreenHeight, 0));
-
                 Camera = cameraObject.AddComponent<Camera>();
                 Camera.orthographic = true;
                 Camera.orthographicSize = 10.0f;
-                Camera.targetTexture = _screen;
+                ResizeScreen(ScreenWidth, ScreenHeight);
 
                 Assert.AreSame(Camera, Camera.main, "The test board camera is not Camera.main.");
 
@@ -391,6 +389,16 @@ namespace Mu3Library.Game.WatermelonGame.Tests
             Assert.IsTrue(Board.IsRunning, "The test board could not be started.");
 
             return config;
+        }
+
+        /// <summary>
+        /// Gives the camera a screen of another size, as rotating a device or resizing a window does.
+        /// </summary>
+        public void ResizeScreen(int width, int height)
+        {
+            // The screen before it is tracked and goes with the board.
+            _screen = Track(new RenderTexture(width, height, 0));
+            Camera.targetTexture = _screen;
         }
 
         /// <summary>
