@@ -81,12 +81,17 @@ namespace Mu3Library.Scene
                 return gate.Result;
             }
 
+            StartSingleSceneLoadWithAddressables(key, autoActivate);
+            return true;
+        }
+
+        private void StartSingleSceneLoadWithAddressables(string key, bool autoActivate)
+        {
             Debug.Log($"Addressable single scene preload start. key: {key}");
 
             AsyncOperationHandle<SceneInstance> handle = Addressables.LoadSceneAsync(key, LoadSceneMode.Single, activateOnLoad: false);
             _singleAddressablesSceneOperation = CreateAddressablesLoadOperation(key, handle, isAdditive: false, autoActivate: autoActivate);
             EmitStatusChanged(_singleAddressablesSceneOperation, force: true);
-            return true;
         }
 
         private bool TryActivateSingleSceneWithAddressables(string key)
