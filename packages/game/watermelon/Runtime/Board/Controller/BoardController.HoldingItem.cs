@@ -73,7 +73,7 @@ namespace Mu3Library.Game.WatermelonGame.Board
         /// <summary>
         /// Where the held item waits, as a fraction of the board area width.
         /// <br/> It is the place the last item was placed on while no item is held, which is where
-        /// <br/> the next one appears.
+        /// <br/> the next one appears unless the player is already dragging.
         /// </summary>
         public float HoldingNormalizedX => _holdingNormalizedX;
 
@@ -180,15 +180,17 @@ namespace Mu3Library.Game.WatermelonGame.Board
                 return;
             }
 
-            SetHoldingItemNormalizedX(StandbyNormalizedX);
-
-            // A touch may have started during the drop cooldown. The board is still dragging
-            // when the item becomes available, so the guide line has to appear here as well as
-            // in OnDragStart.
+            // A touch may have started during the drop cooldown, with no item to place then. A pointer
+            // that keeps still reports no move that would place this one later, so the item and the
+            // guide line go where the drag is now, as in OnDragStart.
             if (_boardArea != null && _boardArea.IsDragging)
             {
+                SetHoldingItemPosition(_boardArea.DragPosition);
                 _boardArea.SetBoardSpawnGuideLineVisible(true);
+                return;
             }
+
+            SetHoldingItemNormalizedX(StandbyNormalizedX);
         }
 
         /// <summary>

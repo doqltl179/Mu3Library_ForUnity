@@ -144,6 +144,65 @@ namespace Mu3Library.Game.WatermelonGame.Tests
         }
 
         [Test]
+        public void MouseHeldStillThroughDropCooldown_PutsNextItemAndGuideLineWherePressed()
+        {
+            StartDropCooldown(0.35f);
+
+            Vector2 pressPosition = _board.GetScreenPosition(0.65f);
+            _board.Input.PressMouse(pressPosition);
+            _board.Board.Tick();
+            Assert.IsNull(_board.Board.HoldingItem, "The board handed out an item during the drop cooldown.");
+
+            BoardItem nextItem = EndDropCooldown();
+
+            AssertHeldWithGuideLineAt(0.65f, nextItem);
+
+            _board.Input.ReleaseMouse(pressPosition);
+
+            Assert.AreEqual(0.65f, _board.GetBoardNormalizedPosition(nextItem).x, 0.01f, "The item was not dropped where it was shown.");
+            Assert.AreSame(nextItem, _droppedItems[_droppedItems.Count - 1]);
+        }
+
+        [Test]
+        public void TouchMovedDuringDropCooldown_PutsNextItemAndGuideLineWhereMoved()
+        {
+            StartDropCooldown(0.35f);
+
+            _board.Input.BeginTouch(3, _board.GetScreenPosition(0.45f));
+            _board.Input.MoveTouch(3, _board.GetScreenPosition(0.65f));
+            _board.Input.Tick();
+
+            AssertHeldWithGuideLineAt(0.65f, EndDropCooldown());
+        }
+
+        [Test]
+        public void NoPressDuringDropCooldown_PutsNextItemWhereLastDropped()
+        {
+            StartDropCooldown(0.35f);
+
+            BoardItem nextItem = EndDropCooldown();
+
+            Assert.AreEqual(0.35f, _board.GetBoardNormalizedPosition(nextItem).x, 0.01f);
+            Assert.IsFalse(GetGuideLine().activeSelf, "The guide line is shown without a drag.");
+        }
+
+        [Test]
+        public void PressReleasedDuringDropCooldown_PutsNextItemWhereLastDropped()
+        {
+            StartDropCooldown(0.35f);
+
+            Vector2 pressPosition = _board.GetScreenPosition(0.65f);
+            _board.Input.PressMouse(pressPosition);
+            _board.Input.ReleaseMouse(pressPosition);
+
+            BoardItem nextItem = EndDropCooldown();
+
+            Assert.AreEqual(1, _droppedItems.Count, "A press released during the drop cooldown dropped an item.");
+            Assert.AreEqual(0.35f, _board.GetBoardNormalizedPosition(nextItem).x, 0.01f);
+            Assert.IsFalse(GetGuideLine().activeSelf, "The guide line is shown without a drag.");
+        }
+
+        [Test]
         public void DisablingInputHandlerWhileMouseDragging_CancelsDragAndKeepsHeldItem()
         {
             BoardItem heldItem = StartRunningBoard();
@@ -506,6 +565,59 @@ namespace Mu3Library.Game.WatermelonGame.Tests
             Assert.IsNotNull(heldItem, "The running board did not hand out an item.");
 
             return heldItem;
+        }
+
+        /// <summary>
+        /// Starts the game, drops the first item at a fraction of the board width, and leaves the board in the
+        /// <br/> drop cooldown until <see cref="EndDropCooldown"/>.
+        /// </summary>
+        private void StartDropCooldown(float dropNormalizedX)
+        {
+            StartRunningBoard();
+            _board.Area.SetBoardSpawnGuideLine(_board.ItemSprites[0]);
+            _board.Board.DropInterval = 1.0f;
+
+            Vector2 dropPosition = _board.GetScreenPosition(dropNormalizedX);
+            _board.Input.PressMouse(dropPosition);
+            _board.Input.ReleaseMouse(dropPosition);
+            _board.Board.Tick();
+
+            Assert.AreEqual(1, _droppedItems.Count, "The first item was not dropped.");
+            Assert.IsNull(_board.Board.HoldingItem, "The board has no drop cooldown.");
+        }
+
+        private BoardItem EndDropCooldown()
+        {
+            _board.Board.DropInterval = 0.0f;
+            _board.Board.Tick();
+
+            BoardItem heldItem = _board.Board.HoldingItem;
+            Assert.IsNotNull(heldItem, "The board did not hand out an item after the drop cooldown.");
+
+            return heldItem;
+        }
+
+        private void AssertHeldWithGuideLineAt(float boardNormalizedX, BoardItem heldItem)
+        {
+            Assert.AreSame(heldItem, _board.Board.HoldingItem);
+            Assert.AreEqual(boardNormalizedX, _board.GetBoardNormalizedPosition(heldItem).x, 0.01f, "The held item is not under the pointer.");
+            Assert.AreEqual(boardNormalizedX, _board.Board.HoldingNormalizedX, 0.01f);
+
+            GameObject guideLine = GetGuideLine();
+            Assert.IsTrue(guideLine.activeSelf, "The guide line is not shown during the drag.");
+            Assert.AreEqual(
+                boardNormalizedX,
+                _board.Area.LocalToBoardLocalNormalizedPosition(guideLine.transform.localPosition).x,
+                0.01f,
+                "The guide line is not under the pointer.");
+        }
+
+        private GameObject GetGuideLine()
+        {
+            Transform guideLine = _board.Area.transform.Find("SpawnGuideLine");
+            Assert.IsNotNull(guideLine, "The board area has no guide line.");
+
+            return guideLine.gameObject;
         }
 
         private void AssertCanceledAt(Vector2 lastPosition, BoardItem heldItem, float heldX, int spawnCount)

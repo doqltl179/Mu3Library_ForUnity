@@ -20,6 +20,12 @@ namespace Mu3Library.Game.WatermelonGame.Board.Area
         private bool _isDragging;
         public bool IsDragging => _isDragging;
 
+        /// <summary>
+        /// The screen position the running drag was last reported at, by its start or by a move inside the area.
+        /// <br/> It means nothing while <see cref="IsDragging"/> is false.
+        /// </summary>
+        internal Vector2 DragPosition { get; private set; }
+
         public event Action<Vector2> TouchBegan;
         public event Action<Vector2> TouchMoved;
         public event Action<Vector2> TouchEnded;
@@ -74,6 +80,7 @@ namespace Mu3Library.Game.WatermelonGame.Board.Area
             }
 
             _isDragging = true;
+            DragPosition = screenPos;
 
             TouchBegan?.Invoke(screenPos);
         }
@@ -84,6 +91,8 @@ namespace Mu3Library.Game.WatermelonGame.Board.Area
             {
                 return;
             }
+
+            DragPosition = screenPos;
 
             TouchMoved?.Invoke(screenPos);
         }
