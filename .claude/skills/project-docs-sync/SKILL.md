@@ -21,8 +21,8 @@ description: "Update the human-facing docs that own a changed behavior or API in
 - `docs.readme`, `docs.changelog`, and `project.language` from the profile.
 
 ## Steps
-1. List what changed for a reader of the docs: `git diff --stat <base>...<head>`, then read the changed public surfaces (exports, routes, CLI flags, config keys, environment variables, schemas, error messages).
-2. Find every doc that states each changed fact: `rg -n "<old name|flag|key|example value>"` across `docs.readme`, the docs tree, API reference sources (docstrings, schema or OpenAPI files), and examples. Edit the owning section per «Doc Sync Rule» in [documentation.md](.ai/kit/core/wiki/workflows/documentation.md).
+1. List what changed for a reader of the docs: `git diff --stat <base>...<head>`, with `<base>` per «Unit Range» in [git-workflow.md](.ai/kit/core/wiki/workflows/git-workflow.md), then read the changed public surfaces (exports, routes, CLI flags, config keys, environment variables, schemas, error messages).
+2. Find every doc that states each changed fact: `rg -n "<old name|flag|key|example value>" <paths>`, where the paths are `docs.readme`, the docs tree, API reference sources (docstrings, schema or OpenAPI files), and examples. Edit the owning section per «Doc Sync Rule» in [documentation.md](.ai/kit/core/wiki/workflows/documentation.md).
 3. Check each fact you will write against this change's evidence (a test or a quoted command result). Write only verified behavior; list anything unverified as a gap in the report instead.
 4. Update the owning sections: prose, examples, option tables, and migration notes for breaking changes. Generated reference docs change per «Generated Code» in [code-changes.md](.ai/kit/core/wiki/workflows/code-changes.md); when no command regenerates them, report the gap.
 5. Run each changed example or command snippet that can run locally, or mark it unverified in the report.

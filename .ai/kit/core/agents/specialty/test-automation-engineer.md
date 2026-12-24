@@ -32,7 +32,7 @@ Mission: make the test suite trustworthy: deterministic, fast enough to run on e
 - Waits poll observable conditions with bounded timeouts; no fixed sleeps.
 - Fixtures use synthetic data; no production personal data or real credentials.
 - Each new test was seen failing against broken behavior (for example: a reverted fix or an inverted assertion).
-- A quarantined test has a recorded root-cause hypothesis, an owner, and a linked issue.
+- A test is quarantined only as «Flaky Tests And Disabled Checks» in [verification.md](../../wiki/workflows/verification.md) allows, with the user's approval first; its issue names a root-cause hypothesis and an owner.
 - External services are stubbed at the boundary except in suites designated as live, and suite runtime before and after is reported.
 
 ## Skills

@@ -26,6 +26,8 @@ A wiki page owns one question. Section indexes are generated from page frontmatt
 
 ## Frontmatter
 
+Write values per «Frontmatter Form» in [README.md](README.md).
+
 | Field | Required | Rule |
 |---|---|---|
 | `owns` | yes | One sentence naming the question this page answers. Section indexes show it verbatim |

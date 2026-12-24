@@ -46,7 +46,8 @@ Every kit file, and each overlay file that opts in, says how fast its content go
 
 ## Overdue Handling
 
-- `agentkit.py check` warns about overdue files; `agentkit.py freshness --strict` fails, which the kit repository's scheduled CI uses to open a review issue.
+- `agentkit.py check` warns about overdue files; `agentkit.py freshness` lists them, and with `--strict` it also fails. The kit repository's scheduled CI opens a review issue for them.
+- In the kit repository, `freshness` also lists the items of the [tech radar](tech-radar.md) that are past their check interval, and `--strict` and the scheduled CI treat them the same way. Scan them with `kit-trend-scan`.
 - Review overdue files with `kit-freshness-review`, volatile files first.
 - In an installed project, `agentkit.py freshness --kit` shows overdue kit files: the remedy is `kit-update`, not a local edit.
 
@@ -55,5 +56,5 @@ Every kit file, and each overlay file that opts in, says how fast its content go
 Review a file before its due date when:
 
 - an intake record names it,
-- a tool or model release changes behavior it describes,
+- a release of a tool, model, language, or framework changes behavior it describes,
 - a correction or lesson contradicts it.

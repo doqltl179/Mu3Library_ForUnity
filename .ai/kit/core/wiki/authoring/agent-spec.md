@@ -79,6 +79,8 @@ The tier never names a model. The profile maps tiers to concrete models per tool
 
 ## Frontmatter
 
+Write values per «Frontmatter Form» in [README.md](README.md).
+
 | Field | Required | Rule |
 |---|---|---|
 | `name` | yes | Lowercase kebab-case, ≤ 64 chars, equal to the file name without `.md`, unique across core and project |
@@ -116,6 +118,7 @@ Mission: <one sentence>.
 - Keep cards within the budget in [context-budget.md](../operating-model/context-budget.md).
 - Do not repeat the generic role protocol, verification rules, or report format; [delegation.md](../operating-model/delegation.md) and [handoff-contract.md](../operating-model/handoff-contract.md) own them and every rendered agent links to them.
 - Every `Does Not Own` target must be an existing agent name.
+- «Skills» lists each skill the role runs to produce what it owns, however many other cards list it. A step that every unit has, whoever owns it (start, commit, register an issue, open a pull request, answer its review, clean up), goes on a card only when the role also makes its result as part of what it owns, such as the intake items of `trend-scout`. «Selecting Skills» in [routing.md](../operating-model/routing.md) names the core skills that fit no card this way, and who runs them. A skill with `targets` («Frontmatter» in [skill-spec.md](skill-spec.md)) goes on no card, since a card is the same for every tool; `check` reports one.
 - A project card with `extends` states only how it narrows the base. Its «Owns» replaces the base card's «Owns»; the base card's «Does Not Own», «Domain Checks», and «Skills» still apply. The rendered file shows the project card first, then the base card one heading level down under «Base Role».
 
 ## Placement

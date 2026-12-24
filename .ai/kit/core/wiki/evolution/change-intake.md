@@ -24,11 +24,11 @@ Applies when maintaining the kit repository; in an installed project this page i
 
 | Source | Typical trigger | Filed by |
 |---|---|---|
-| Radar scan | Tool, model, standard, or framework release | `trend-scout` via `kit-trend-scan` |
+| Radar scan | Tool, model, or standard release | `trend-scout` via `kit-trend-scan` |
 | Model generation change | New model family or tier behavior | `trend-scout`; see [model-calibration.md](model-calibration.md) |
 | Project feedback | A lesson that applies beyond one project | An agent in that project via `kit-upstream-propose`, when «Promotion» in [memory-policy.md](../operating-model/memory-policy.md) allows it |
 | Failure | An agent followed the kit and produced a wrong result | The agent that observed it |
-| Freshness review | A file found wrong during review | `kit-librarian` |
+| Freshness review | A file found wrong during a scheduled or early review, for example a stack pack after a framework release | `kit-librarian` |
 | Maintainer request | A new need or idea | The maintainer |
 
 ## Intake Record
@@ -61,7 +61,7 @@ When the hosting platform is unavailable, append the same fields to `.ai/project
 
 1. Intake record → triage.
 2. Task branch in the kit repository; apply the change with the matching `kit-*` skill.
-3. `agentkit.py sync` and `agentkit.py check` pass.
-4. Review per «Choosing Gates» in [review.md](../workflows/review.md).
-5. Changelog entry under Unreleased, with migration steps for `minor` and `major`, per [versioning.md](versioning.md).
+3. Changelog entry under Unreleased per «Changelog Format» in [versioning.md](versioning.md), which also says when migration steps are required.
+4. `agentkit.py sync` and `agentkit.py check` pass; commit.
+5. Review per «Choosing Gates» in [review.md](../workflows/review.md).
 6. Release; projects adopt it with `kit-update`.

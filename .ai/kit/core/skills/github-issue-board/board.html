@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="@@LANG@@" dir="@@DIR@@">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@@TITLE@@</title>
+<meta name="claude:search" content="A board of a repository's open issues in four sections by next step: decide, act, confirm, wait. The reader picks an option or writes a note for each open decision, and the page keeps the answers or copies them. Also known as an issue tracker overview or triage board.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#10131c,#eceef6);--soft:light-dark(#4a5163,#a9b0c4);
+--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#cdd5ea,#2c3553);--strip:light-dark(#1240e0,#1b2c7a);--pick:light-dark(#1240e0,#8ea6ff);
+--warn:light-dark(#9a2b00,#ffb38a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);overflow-x:clip;overflow-wrap:anywhere;
+font:16px/1.55 system-ui,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic","Hiragino Sans","Noto Sans CJK KR",sans-serif}
+header,main,footer{padding-inline:max(4vw,16px)}
+header>*,main>*,footer>*{max-width:1180px;margin-inline:auto}
+header{background:var(--strip);color:#fff;padding-block:28px 0}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.1;margin-block:0 6px}
+header p{margin-block:0;color:#dfe6ff}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:22px}
+nav a{color:#fff;hyphens:auto;text-decoration:none;padding-block:10px 14px;padding-inline-end:12px;border-top:1px solid #ffffff59;font-size:15px}
+nav a:hover{text-decoration:underline}
+nav b{display:block;font-size:34px;line-height:1.15;font-variant-numeric:tabular-nums}
+section{padding-block:32px 4px}
+h2{font-size:24px;line-height:1.2;margin:0}
+.hint{margin:2px 0 14px;color:var(--soft)}
+.opener{margin:0;font-size:14px;color:var(--soft)}
+h3{font-size:17px;line-height:1.4;margin:0}
+h3 a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--line)}
+h3 a:hover{text-decoration-color:currentColor}
+h3 span{unicode-bidi:isolate;color:var(--soft);font-weight:500;margin-inline-end:6px;font-variant-numeric:tabular-nums}
+ul,ol{list-style:none;margin:0;padding:0}
+li{border-top:1px solid var(--line);padding-block:14px}
+dl{display:grid;grid-template-columns:fit-content(40%) minmax(0,1fr);gap:2px 14px;margin:6px 0 0}
+dt{color:var(--soft)}dd{margin:0}
+#decide article{background:var(--zone);padding:18px;margin-bottom:14px;border-radius:6px}
+.question{font-size:19px;line-height:1.45;margin:8px 0 12px;font-weight:600}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.option{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;min-height:44px;padding:12px;background:var(--bg);
+border:2px solid var(--line);border-radius:6px;cursor:pointer}
+.option:hover{border-color:var(--soft)}
+.option:has(:checked){border-color:var(--pick)}
+.option input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--pick)}
+.option b,.option small{display:block}
+.option small{font-size:15px;color:var(--soft)}
+.option em{font-style:normal;font-size:14px;font-weight:600;color:var(--pick)}
+.why{margin:12px 0 0}
+.why b{margin-inline-end:6px}
+.note{display:block;margin-top:12px;color:var(--soft)}
+textarea{display:block;width:100%;min-height:44px;margin-top:4px;padding:10px;font:inherit;color:var(--ink);background:var(--bg);
+border:1px solid var(--soft);border-radius:6px;resize:vertical;field-sizing:content}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid currentColor;background:none;color:var(--ink);cursor:pointer}
+.clear{margin-top:10px;font-weight:500;color:var(--soft)}
+:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
+.earlier{margin:0 0 12px;color:var(--warn)}
+.outsider{margin:8px 0 0;color:var(--warn)}
+.earlier b{display:block}
+.pair{display:grid;gap:0 40px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+footer{position:sticky;bottom:0;margin-top:36px;background:var(--bg);border-top:1px solid var(--line);padding-block:10px}
+footer div{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+footer p{margin:0;flex:1 1 240px}
+#copy{background:var(--strip);color:#fff;border-color:var(--strip)}
+#manual{display:block;margin-top:24px}
+:lang(ko){word-break:keep-all}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+<h1 data-label="title"></h1>
+<p><span id="repo"></span> · <span data-label="as_of"></span> <time id="built"></time></p>
+<nav id="counts"></nav>
+</header>
+<main>
+<section id="decide"><h2 data-label="decide"></h2><p class="hint" data-label="decide_hint"></p><div></div></section>
+<section id="act"><h2 data-label="act"></h2><p class="hint" data-label="act_hint"></p><ol></ol></section>
+<div class="pair">
+<section id="confirm"><h2 data-label="confirm"></h2><p class="hint" data-label="confirm_hint"></p><ul></ul></section>
+<section id="wait"><h2 data-label="wait"></h2><p class="hint" data-label="wait_hint"></p><ul></ul></section>
+</div>
+<section id="left_out"><h2 data-label="left_out"></h2><ul></ul></section>
+<label id="manual" hidden><span data-label="copy_failed"></span><textarea id="text" readonly></textarea></label>
+</main>
+<footer id="bar">
+<div><p role="status"><b id="count"></b> <span id="state"></span></p><button id="copy" type="button" data-label="copy"></button></div>
+</footer>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+{
+  const board = JSON.parse(document.getElementById("data").textContent);
+  const labels = board.labels;
+  const byId = id => document.getElementById(id);
+  // Every text goes in through textContent, since titles and questions hold text that strangers wrote.
+  const make = (tag, text, ...children) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    node.append(...children);
+    return node;
+  };
+  const heading = entry => {
+    const link = make(entry.url.startsWith("https://") ? "a" : "b", entry.title || labels.withheld);
+    if (link.tagName === "A") { link.href = entry.url; link.rel = "noopener noreferrer"; }
+    link.dir = "auto";
+    const opener = make("p", `${labels.opener} ${entry.opener}`);
+    opener.className = "opener";
+    return [make("h3", "", make("span", "#" + entry.issue), link), opener];
+  };
+  const facts = (entry, names) =>
+    make("dl", "", ...names.flatMap(name => [make("dt", labels[name]), make("dd", entry[name])]));
+
+  for (const node of document.querySelectorAll("[data-label]")) node.textContent = labels[node.dataset.label];
+  byId("repo").textContent = board.repo;
+  byId("built").dateTime = board.built;
+  byId("built").textContent = new Date(board.built).toLocaleString(document.documentElement.lang, {dateStyle: "medium", timeStyle: "short"});
+  for (const group of ["decide", "act", "confirm", "wait"]) {
+    const link = make("a", "", make("b", String(board[group].length)), labels[group]);
+    link.href = "#" + group;
+    byId("counts").append(link);
+  }
+  const rows = {act: ["step", "who", "reason"], confirm: ["check", "who", "where"], wait: ["for", "again"], left_out: ["reason"]};
+  for (const [group, names] of Object.entries(rows)) {
+    const list = byId(group).querySelector("ol,ul");
+    for (const entry of board[group])
+      list.append(make("li", "", ...heading(entry), group === "left_out" ? make("span", entry.reason) : facts(entry, names)));
+    if (!board[group].length) list.replaceWith(make("p", labels.none));
+  }
+  byId("left_out").hidden = !board.left_out.length;
+  byId("bar").hidden = !board.decide.length;
+  // The bar sticks to the bottom: keep what gets the focus above it, however many lines its text takes.
+  const clearBar = () => document.documentElement.style.scrollPaddingBottom = `${byId("bar").offsetHeight + 12}px`;
+  addEventListener("resize", clearBar);
+
+  // Answers: one document per issue in `answers`, named by the issue's number. `edited` marks what the reader changed
+  // since the last save, so a copy that arrives from the store never replaces it; `sending` marks what a save is writing.
+  const cards = new Map();
+  let store = null, mode = "connecting", loaded = false;
+
+  const answered = card => Boolean(card.choice || card.note.trim());
+  const show = () => {
+    const all = [...cards.values()];
+    byId("count").textContent = `${all.filter(answered).length}/${all.length} ${labels.answered}.`;
+    const busy = all.some(card => card.edited.size || card.sending.length);
+    byId("state").textContent = labels[mode !== "saved" ? mode : busy ? "saving" : "saved"];
+    clearBar();
+  };
+  const paint = card => {
+    for (const input of card.inputs) input.checked = input.value === card.choice;
+    if (card.text.value !== card.note) card.text.value = card.note;
+    card.clear.hidden = !answered(card);
+  };
+  const remind = card => {
+    const old = card.dropped || card.stale;
+    card.earlier.hidden = !old;
+    if (old) card.earlier.replaceChildren(labels.earlier, make("b", old));
+  };
+  const save = async card => {
+    if (!loaded || mode !== "saved" || card.sending.length || !card.edited.size) return show();
+    card.sending = [...card.edited];
+    card.edited.clear();
+    show();
+    const doc = store.doc("answers/" + card.entry.issue);
+    const write = async () => {
+      const filled = answered(card);
+      if (filled) await doc.set({issue: card.entry.issue, asked: card.entry.asked, updatedAt: card.entry.updatedAt,
+        question: card.entry.question, choice: card.choice || null, note: card.note, savedAt: new Date().toISOString()});
+      else if (card.stored) await doc.delete();
+      card.stored = filled;
+    };
+    try {
+      await write().catch(async error => {
+        if (error?.code !== "unavailable") throw error;
+        await new Promise(done => setTimeout(done, 500 + Math.random() * 1000));
+        return write();
+      });
+      card.dropped = "";
+      remind(card);
+    } catch {
+      mode = "unsaved";
+      for (const field of card.sending) card.edited.add(field);
+    }
+    card.sending = [];
+    if (card.edited.size) save(card); else show();
+  };
+  const edit = (card, field, value, wait) => {
+    card[field] = value;
+    card.edited.add(field);
+    card.clear.hidden = !answered(card);
+    clearTimeout(card.timer);
+    card.timer = setTimeout(() => save(card), wait);
+    show();
+  };
+
+  for (const entry of board.decide) {
+    const id = "issue-" + entry.issue;
+    const card = {entry, choice: "", note: "", edited: new Set(), sending: [], stored: false, dropped: "", stale: "", inputs: []};
+    const options = make("fieldset", "", ...entry.options.map((option, index) => {
+      const input = make("input");
+      Object.assign(input, {type: "radio", name: id, id: `${id}-${index + 1}`, value: option.label});
+      input.addEventListener("change", () => edit(card, "choice", option.label, 0));
+      card.inputs.push(input);
+      const words = make("span", "", make("b", option.label), make("small", option.effect));
+      if (index + 1 === entry.recommend) words.prepend(make("em", labels.recommended));
+      const label = make("label", "", input, words);
+      label.className = "option";
+      return label;
+    }));
+    const question = make("p", entry.question);
+    Object.assign(question, {className: "question", id: id + "-question"});
+    options.setAttribute("aria-labelledby", question.id);
+    const why = make("p", "", make("b", labels.why), entry.why);
+    why.className = "why";
+    card.text = make("textarea");
+    Object.assign(card.text, {id: id + "-note", rows: 1, maxLength: 4000});
+    card.text.addEventListener("input", () => edit(card, "note", card.text.value, 800));
+    card.text.addEventListener("blur", () => { clearTimeout(card.timer); save(card); });
+    const note = make("label", labels.note, card.text);
+    note.className = "note";
+    card.clear = make("button", labels.clear);
+    Object.assign(card.clear, {type: "button", className: "clear", hidden: true});
+    card.clear.addEventListener("click", () => {
+      card.note = "";
+      card.edited.add("note");
+      edit(card, "choice", "", 0);
+      paint(card);
+      card.inputs[0].focus();
+    });
+    const outsider = make("p", labels.outsider);
+    Object.assign(outsider, {className: "outsider", hidden: entry.opener_can_write});
+    card.earlier = make("p");
+    Object.assign(card.earlier, {className: "earlier", hidden: true});
+    byId("decide").querySelector("div").append(make("article", "", card.earlier, ...heading(entry), outsider, question, options, why, note, card.clear));
+    cards.set(String(entry.issue), card);
+  }
+  if (!cards.size) byId("decide").querySelector("div").append(make("p", labels.none));
+
+  const text = value => typeof value === "string" ? value : "";
+  const words = answer => [answer.choice, answer.note].map(text).filter(Boolean).join(" · ");
+  const receive = snapshot => {
+    const saved = new Map(snapshot.docs.map(doc => [doc.id, doc.data()]));
+    for (const [issue, card] of cards) {
+      const answer = saved.get(issue);
+      const current = answer?.asked === card.entry.asked && (!answer.choice || card.inputs.some(input => input.value === answer.choice));
+      if (!card.sending.length) {
+        card.stored = Boolean(answer);
+        if (!card.edited.has("choice")) card.choice = current ? text(answer.choice) : "";
+        if (!card.edited.has("note")) card.note = current ? text(answer.note) : "";
+        paint(card);
+      }
+      card.stale = answer && !current ? words(answer) : "";
+      remind(card);
+    }
+    if (!snapshot.metadata.fromCache) {
+      loaded = true;
+      mode = "saved";
+      for (const card of cards.values()) save(card);
+    }
+    show();
+  };
+  const connect = async () => {
+    show();
+    if (!cards.size) return;
+    store = await (window.claude?.use?.("db") ?? null);
+    const fail = () => { mode = "unsaved"; show(); };
+    if (!store) return fail();
+    const late = setTimeout(fail, 10000);
+    store.collection("answers").onSnapshot(snapshot => {
+      if (!snapshot.metadata.fromCache) clearTimeout(late);
+      receive(snapshot);
+    }, () => { clearTimeout(late); fail(); });
+  };
+
+  byId("copy").addEventListener("click", async () => {
+    const lines = [...cards.values()].filter(answered).map(({entry, choice, note}) =>
+      `#${entry.issue} (${entry.asked}, ${entry.updatedAt}): ${choice} | ${note.trim().replace(/\s+/g, " ")}`);
+    byId("text").value = [`${labels.title} · ${board.repo} · ${board.built}`, ...lines].join("\n");
+    try {
+      await navigator.clipboard.writeText(byId("text").value);
+      byId("manual").hidden = true;
+      byId("copy").textContent = labels.copied;
+      setTimeout(() => byId("copy").textContent = labels.copy, 2000);
+    } catch {
+      byId("manual").hidden = false;
+      byId("text").focus();
+      byId("text").select();
+    }
+  });
+
+  // A new version of the page reloads it: carry over what was typed and not yet saved. Where the question changed since, only
+  // show it.
+  const hot = window.claude?.hot;
+  let started = false;
+  const start = kept => {
+    for (const {issue, asked, choice, note, edited} of kept?.answers ?? []) {
+      const card = cards.get(String(issue));
+      if (!card || !edited.length || card.edited.size) continue;
+      if (card.entry.asked === asked) Object.assign(card, {choice, note, edited: new Set(edited)});
+      else card.dropped = words({choice, note});
+      paint(card);
+      remind(card);
+    }
+    if (started) return cards.forEach(card => save(card));
+    started = true;
+    connect().catch(() => { mode = "unsaved"; show(); });
+  };
+  hot?.snapshot?.(() => ({answers: [...cards.values()].map(({entry, choice, note, edited, sending}) =>
+    ({issue: entry.issue, asked: entry.asked, choice, note, edited: [...new Set([...edited, ...sending])]}))}));
+  hot?.ready?.(start);
+  setTimeout(() => started || start(hot?.data), hot?.ready ? 2000 : 0);
+}
+</script>
+</body>
+</html>

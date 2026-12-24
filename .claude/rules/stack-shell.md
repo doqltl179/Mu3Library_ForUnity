@@ -4,6 +4,7 @@ paths:
   - "**/*.bash"
   - "**/*.ps1"
   - "**/*.psm1"
+excludeAgent: "cloud-agent"
 ---
 <!-- agentkit:generated from .ai/kit/core/stacks/languages/shell.md, .ai/project/profile.toml. Do not edit: change the source, then run `python .ai/kit/tools/agentkit.py sync`. Paths are relative to the project root. -->
 
@@ -41,11 +42,11 @@ paths:
 - PowerShell: to check a command that may not start or may be a cmdlet, such as a command string from configuration, set `$global:LASTEXITCODE = 0` before it, read `$?` in the very next statement, with the command not wrapped in `(...)`, `$(...)`, or `@(...)` (see «Version Notes»), and treat it as failed when `$?` is `$false` or `$global:LASTEXITCODE` is not `0`. `$?` covers only that command as a whole, so a native program that fails inside a function or a script ending without `exit` reads as success; the exit code catches it. Neither catches a non-terminating failure inside a function or a script, such as a failed cmdlet, nor a failed native program followed by one that succeeds. A script whose last native program exits non-zero on purpose reads as failed unless it ends with `exit 0`.
 
 ## Version Notes
-- macOS `/bin/bash` is bash 3.2: associative arrays, `mapfile`/`readarray`, and `${var,,}` need bash 4.0+ (as of 2026-10, per Apple's open-source bash distribution and the bash NEWS file).
-- POSIX.1-2024 standardizes `set -o pipefail`, but older `/bin/sh` implementations reject it, for example dash before 0.5.13; confirm the target image's `sh` before using it in `sh` scripts (as of 2026-10, per pubs.opengroup.org and the dash repository).
-- Pipeline chains (`&&`, `||`), the ternary `? :`, and `??` require PowerShell 7.0+; Windows PowerShell 5.1 rejects them (as of 2026-10, per learn.microsoft.com What's New in PowerShell 7.0).
-- Windows PowerShell 5.1 resets `$?` to `$true` after a statement wrapped in `(...)`, `$(...)`, or `@(...)`, so a failure inside reads as success; PowerShell 7 keeps the status of the last command inside (as of 2026-11, per learn.microsoft.com about_Automatic_Variables).
-- PowerShell 7 writes `utf8NoBOM` by default. Windows PowerShell 5.1 writes UTF-16LE from `Out-File` and `>`, the ANSI code page from `Set-Content`, and always adds a BOM with `-Encoding UTF8`; pass `-Encoding` explicitly whenever 5.1 writes files (as of 2026-10, per learn.microsoft.com about_Character_Encoding).
-- Windows PowerShell 5.1 reads BOM-less script files as ANSI; save a `.ps1` that contains non-ASCII characters as UTF-8 with BOM when 5.1 must run it (as of 2026-10, per learn.microsoft.com about_Character_Encoding).
-- PowerShell 7.4+ supports `$PSNativeCommandUseErrorActionPreference = $true` (default `$false`), which turns non-zero native exit codes into errors handled by `$ErrorActionPreference`; elsewhere check `$LASTEXITCODE` (as of 2026-10, per learn.microsoft.com about_Preference_Variables).
-- PowerShell 7.6 is the current LTS (supported until 2028-11-14); 7.4 and 7.5 reach end of support on 2026-11-10, so target 7.6 in new CI images and installers (as of 2026-10, per learn.microsoft.com PowerShell Support Lifecycle).
+- macOS `/bin/bash` is bash 3.2: associative arrays, `mapfile`/`readarray`, and `${var,,}` need bash 4.0+ (as of 2026-12, per Apple's open-source bash distribution and the bash NEWS file).
+- POSIX.1-2024 standardizes `set -o pipefail`, but older `/bin/sh` implementations reject it, for example dash before 0.5.13; confirm the target image's `sh` before using it in `sh` scripts (as of 2026-12, per pubs.opengroup.org and the dash repository).
+- Pipeline chains (`&&`, `||`), the ternary `? :`, and `??` require PowerShell 7.0+; Windows PowerShell 5.1 rejects them (as of 2026-12, per learn.microsoft.com What's New in PowerShell 7.0).
+- Windows PowerShell 5.1 resets `$?` to `$true` after a statement wrapped in `(...)`, `$(...)`, or `@(...)`, so a failure inside reads as success; PowerShell 7 keeps the status of the last command inside (as of 2026-12, per learn.microsoft.com about_Automatic_Variables).
+- PowerShell 7 writes `utf8NoBOM` by default. Windows PowerShell 5.1 writes UTF-16LE from `Out-File` and `>`, the ANSI code page from `Set-Content`, and always adds a BOM with `-Encoding UTF8`; pass `-Encoding` explicitly whenever 5.1 writes files (as of 2026-12, per learn.microsoft.com about_Character_Encoding).
+- Windows PowerShell 5.1 reads BOM-less script files as ANSI; save a `.ps1` that contains non-ASCII characters as UTF-8 with BOM when 5.1 must run it (as of 2026-12, per learn.microsoft.com about_Character_Encoding).
+- PowerShell 7.4+ supports `$PSNativeCommandUseErrorActionPreference = $true` (default `$false`), which turns non-zero native exit codes into errors handled by `$ErrorActionPreference`; elsewhere check `$LASTEXITCODE` (as of 2026-12, per learn.microsoft.com about_Preference_Variables).
+- PowerShell 7.6 is the current LTS (supported until 2028-11-14); 7.4 and 7.5 have been out of support since 2026-11-10. 7.7 (2026-11-10) is a short-term release, and its MSIX package cannot install for all users or service accounts yet, so target 7.6 in new CI images and installers (as of 2026-12, per learn.microsoft.com PowerShell Support Lifecycle and the 7.7 announcement).
