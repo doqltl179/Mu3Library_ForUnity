@@ -160,11 +160,11 @@ namespace Mu3Library.Tests
                 onCancel: () => canceled++);
             Press(Key.J);
             rebind.Complete();
-            Press(Key.Escape);
+            bool handled = Press(Key.Escape);
 
             Assert.AreEqual("<Keyboard>/j", _jump.bindings[0].overridePath);
             Assert.Zero(canceled, "The rebind was over before the cancel control was pressed.");
-            Assert.IsTrue(_keyboard.escapeKey.isPressed, "The press reaches the game again.");
+            Assert.IsFalse(handled, "The press is left to the game's actions again.");
         }
 
         [Test]
@@ -179,16 +179,10 @@ namespace Mu3Library.Tests
                 cancellingThroughControls: new InputControl[] { _keyboard.escapeKey, _gamepad.startButton },
                 onCancel: () => canceled++);
             rebind.Dispose();
-            Press(Key.Escape);
+            bool handled = Press(Key.Escape);
 
             Assert.Zero(canceled);
-            Assert.IsTrue(_keyboard.escapeKey.isPressed, "The press reaches the game again.");
-        }
-
-        private void Press(Key key)
-        {
-            InputSystem.QueueStateEvent(_keyboard, new KeyboardState(key));
-            InputSystem.Update();
+            Assert.IsFalse(handled, "The press is left to the game's actions again.");
         }
 
         [Test]
@@ -201,6 +195,20 @@ namespace Mu3Library.Tests
 
             Assert.IsFalse(_asset.enabled, "An asset leaving the manager stops firing, as one replaced under its id does.");
             Assert.IsTrue(_asset != null, "An asset from outside belongs to its caller and is not destroyed.");
+        }
+
+        /// <summary>
+        /// Presses the key and returns whether a listener marked the press as handled, which keeps it from actions.
+        /// </summary>
+        private bool Press(Key key)
+        {
+            bool handled = false;
+            System.Action<InputEventPtr, InputDevice> record = (eventPtr, device) => handled |= eventPtr.handled;
+            InputSystem.onEvent += record;
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState(key));
+            InputSystem.Update();
+            InputSystem.onEvent -= record;
+            return handled;
         }
     }
 }
