@@ -8,6 +8,7 @@
         "UniTask",
         "Unity.Addressables",
         "Unity.Localization",
+        "Unity.Localization.Editor",
         "Unity.ResourceManager",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

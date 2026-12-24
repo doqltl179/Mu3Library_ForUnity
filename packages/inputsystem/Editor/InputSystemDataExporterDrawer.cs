@@ -293,7 +293,13 @@ namespace Mu3Library.Editor.Window.Drawer
             return identifier;
         }
 
+        /// <summary>
+        /// Puts an underscore before a C# keyword, such as _lock, the one name SanitizeUnderscore leaves unusable.
+        /// </summary>
         private static string SanitizeIdentifier(string name)
-            => ScriptIdentifier.SanitizeUnderscore(name);
+        {
+            string identifier = ScriptIdentifier.SanitizeUnderscore(name);
+            return ScriptIdentifier.IsValidIdentifier(identifier) ? identifier : "_" + identifier;
+        }
     }
 }
