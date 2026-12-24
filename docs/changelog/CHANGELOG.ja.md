@@ -45,12 +45,12 @@ Mu3Library For Unityのすべての注目すべき変更はこのファイルに
 ## [localization/0.1.2] - 2026-12-25
 
 ### 修正
-- パッケージの README とドキュメントコメントは、`OnInitialized`、`Initialize` のコールバック、await した `InitializeAsync` の完了が、失敗した初期化の後にも来ることを説明するようになりました（#641）。README は、パッケージが初期化されるとコールバックが実行されると説明していたため、コールバックで文字列を読むコードが失敗を見落とすことがありました。コールバックで `IsInitialized` を確認するか、`InitializeWithResult` を呼び出してください。コードは変わっていません。
+- パッケージの README とドキュメントコメントは、初期化が失敗した場合も、`OnInitialized` と `Initialize` のコールバックが呼ばれ、await した `InitializeAsync` が完了することを説明するようになりました（#641）。README は、パッケージが初期化されるとコールバックが実行されると説明していたため、コールバックで文字列を読むコードが失敗を見落とすことがありました。コールバックで `IsInitialized` を確認するか、`InitializeWithResult` を呼び出してください。コードは変わっていません。
 
 ## [addressables/0.3.1] - 2026-12-25
 
 ### 修正
-- パッケージの README とドキュメントコメントは、`OnInitialized`、`Initialize` のコールバック、await した `InitializeAsync` の完了が、失敗した初期化の後にも来ることを説明するようになりました（#641）。README は、パッケージが初期化されるとコールバックが実行されると説明していたため、コールバックでアセットをロードするコードが失敗を見落とすことがありました。コールバックで `IsInitialized` を確認するか、`InitializeWithResult` を呼び出してください。コードは変わっていません。
+- パッケージの README とドキュメントコメントは、初期化が失敗した場合も、`OnInitialized` と `Initialize` のコールバックが呼ばれ、await した `InitializeAsync` が完了することを説明するようになりました（#641）。README は、パッケージが初期化されるとコールバックが実行されると説明していたため、コールバックでアセットをロードするコードが失敗を見落とすことがありました。コールバックで `IsInitialized` を確認するか、`InitializeWithResult` を呼び出してください。コードは変わっていません。
 
 ## [base/0.33.0] - 2026-12-24
 

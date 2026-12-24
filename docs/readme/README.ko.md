@@ -379,7 +379,7 @@ await _sceneLoader.LoadSingleSceneWithAddressablesAsync("Sample_Addressables");
 await _sceneLoader.ReloadSingleSceneAsync();
 ```
 
-이미 현재 씬인 씬을 그 이름이나 로드할 때 쓴 Addressables 키로 로드하면 씬은 그대로 남습니다. 아무것도 로드되지 않고 이벤트도 오지 않으며, await하는 형태는 곧바로 `true`를 반환합니다. 레벨을 다시 시작하려면 `ReloadSingleScene`이나 `ReloadSingleSceneAsync`를 사용하세요. 둘은 현재 씬을 로드했던 방식 그대로, 곧 이름이나 Addressables 키로 다시 로드하고 여느 single 씬 로드와 같은 이벤트를 발생시키므로, `OnSingleSceneLoaded`를 기다리는 로딩 화면이 닫힙니다. await하는 형태는 씬이 다시 로드되면 `true`를, 명령이 거부되거나 Addressables 로드가 실패하면 `false`를 반환합니다. 여느 single 씬 로드처럼 additive 씬은 언로드되고, 다른 씬이 로드 중이거나 프리로드되어 있거나 언로드 중이면 명령이 `Busy`로 거부됩니다. 현재 씬은 `CurrentSceneName`이 알려 주는 씬입니다. 로더가 만들어질 때 열려 있던 씬(대개 게임의 첫 씬)은 이름으로 로드되므로 빌드에 들어 있어야 합니다.
+이미 열려 있는 현재 씬을 그 이름이나 로드할 때 쓴 Addressables 키로 로드하면, 씬은 그대로 남습니다. 아무것도 로드되지 않고 이벤트도 오지 않으며, await하는 형태는 곧바로 `true`를 반환합니다. 레벨을 다시 시작하려면 `ReloadSingleScene`이나 `ReloadSingleSceneAsync`를 사용하세요. 둘은 현재 씬을 로드했던 방식 그대로, 곧 이름이나 Addressables 키로 다시 로드하고 여느 single 씬 로드와 같은 이벤트를 발생시키므로, `OnSingleSceneLoaded`를 기다리는 로딩 화면이 닫힙니다. await하는 형태는 씬이 다시 로드되면 `true`를, 명령이 거부되거나 Addressables 로드가 실패하면 `false`를 반환합니다. 여느 single 씬 로드처럼 additive 씬은 언로드되고, 다른 씬이 로드 중이거나 프리로드되어 있거나 언로드 중이면 명령이 `Busy`로 거부됩니다. 현재 씬은 `CurrentSceneName`이 알려 주는 씬입니다. 로더가 만들어질 때 열려 있던 씬(대개 게임의 첫 씬)은 이름으로 로드되므로 빌드에 들어 있어야 합니다.
 
 이 이벤트들의 핸들러는 어느 것이든 다음 명령을 내려도 됩니다. 씬이 로드되면 다음 로드를, 프리로드되면 활성화를 시작하는 식입니다. 명령은 곧바로 적용되고 그 이벤트는 모든 구독자가 현재 이벤트를 받은 뒤에 이어지므로, 모두가 일어난 순서대로 이벤트를 받습니다. 명령에 대한 응답인 `OnSceneCommandRejected`만 호출 안에서 바로 옵니다.
 
@@ -642,7 +642,7 @@ public class ConsoleSetup : MonoBehaviour
 
     private void OnDestroy()
     {
-        // Create가 만든 뷰는 씬을 로드해도 남으므로, 뷰가 그리는 콘솔과 함께 파괴합니다.
+        // Create가 만든 콘솔 화면은 씬을 로드해도 남으므로, 그 화면이 그리는 콘솔과 함께 파괴합니다.
         if (_view != null)
         {
             Destroy(_view.gameObject);
@@ -1044,7 +1044,7 @@ URP 패키지 (**Mu3 Library URP**):
 Watermelon Game 패키지 (**Mu3 Library Game - Watermelon**):
 - **Fruit item indexes**: 보드 설정은 항상 11개의 과일 항목을 포함하며 0부터 시작하는 목록 index로 접근합니다.
 - **Item contact area**: 보드 기준 리사이즈가 아이템 collider 크기를 맞추므로 어떤 `BoardConfig`에서도 아이템 index별 접촉 영역이 같습니다. `BoardItemInfo.ColliderScale`은 collider가 sprite에서 차지하는 비율을, `BoardItemInfo.ColliderOffset`은 collider 지름 대비 비율로 그 중심을 정하며, sprite는 collider를 감싸도록 그려집니다.
-- **Board fitting**: `BoardArea.Fit(...)`으로 설정된 카메라 뷰포트 padding 안에 보드 스프라이트를 맞출 수 있습니다. 보드는 옆에 남는 공간에서 `BoardArea.Pivot`이 정한 위치에 놓이고, `BoardController.Prepare()`는 그 시점의 화면에 맞춰 다시 맞춥니다.
+- **Board fitting**: `BoardArea.Fit(...)`으로 설정된 카메라 뷰포트 padding 안에 보드 스프라이트를 맞출 수 있습니다. 보드는 옆에 남는 공간에서 `BoardArea.Pivot`이 정한 위치에 놓이고, `BoardController.Prepare()`는 보드를 그 시점의 화면에 다시 맞춥니다.
 - **Board collision boundaries**: `BoardArea.SetOutColliders()`로 아이템 영역 viewport padding 기준의 left, right, bottom `BoxCollider2D` 경계를 생성·갱신할 수 있으며 top은 열려 있습니다.
 - **Board-relative coordinate conversions**: `BoardArea`는 world, screen, local 정규화 위치 변환과 초기화 안전성을 위한 `Try...` 변형을 제공합니다.
 - **Board input**: `InputHandler`는 Input System 패키지가 설치되어 있고 Active Input Handling이 그 백엔드를 켜면 Input System을, 그 밖에는 Input Manager를 읽습니다. UI 위에서 누른 입력은 드래그를 시작하지 않고, `InputHandler.DragStartFilter`로 프로젝트 자체 규칙에 따라 누름을 막을 수 있으며, 놓기 전에 빼앗긴 드래그는 들고 있는 아이템을 손에 둔 채 취소됩니다.

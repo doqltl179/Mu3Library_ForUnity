@@ -375,11 +375,11 @@ _sceneLoaderEventBus.OnSceneLoadFailed += info =>
 await _sceneLoader.LoadSingleSceneAsync("Main");
 await _sceneLoader.LoadSingleSceneWithAddressablesAsync("Sample_Addressables");
 
-// レベルをやり直す: 現在のシーンをもう一度ロードします。
+// レベルをやり直します: 現在のシーンをもう一度ロードします。
 await _sceneLoader.ReloadSingleSceneAsync();
 ```
 
-すでに現在のシーンであるシーンを、その名前、またはロードに使った Addressables キーでロードしても、シーンはそのまま残ります。何もロードされず、イベントも発生せず、await する形式はすぐに `true` を返します。レベルをやり直すには、`ReloadSingleScene` か `ReloadSingleSceneAsync` を使ってください。どちらも現在のシーンを、ロードしたときと同じ方法、つまり名前か Addressables キーでもう一度ロードし、通常の single シーンのロードと同じイベントを発生させます。そのため、`OnSingleSceneLoaded` を待つローディング画面は閉じます。await する形式は、シーンが再びロードされると `true` を、コマンドが拒否されるか Addressables のロードが失敗すると `false` を返します。通常の single シーンのロードと同じく、additive シーンはアンロードされ、別のシーンがロード中、プリロード済み、またはアンロード中の間は、コマンドが `Busy` として拒否されます。現在のシーンは、`CurrentSceneName` が示すシーンです。ローダーの作成時に開いていたシーン（たいていはゲームの最初のシーン）は名前でロードされるため、ビルドに含まれている必要があります。
+すでに開いている現在のシーンを、その名前かロードに使った Addressables キーでロードしても、シーンはそのまま残ります。何もロードされず、イベントも発生せず、await する形式はすぐに `true` を返します。レベルをやり直すには、`ReloadSingleScene` か `ReloadSingleSceneAsync` を使ってください。どちらも現在のシーンを、ロードしたときと同じ方法、つまり名前か Addressables キーでもう一度ロードし、通常の single シーンのロードと同じイベントを発生させます。そのため、`OnSingleSceneLoaded` を待つローディング画面は閉じます。await する形式は、シーンが再びロードされると `true` を、コマンドが拒否されるか Addressables のロードが失敗すると `false` を返します。通常の single シーンのロードと同じく、additive シーンはアンロードされ、別のシーンがロード中、プリロード済み、またはアンロード中の間は、コマンドが `Busy` として拒否されます。現在のシーンは、`CurrentSceneName` が示すシーンです。ローダーの作成時に開いていたシーン（たいていはゲームの最初のシーン）は名前でロードされるため、ビルドに含まれている必要があります。
 
 これらのイベントのハンドラーは、どれも次のコマンドを出せます。シーンがロードされたら次のロードを、プリロードされたらアクティブ化を行う、といった使い方です。コマンドはすぐに有効になり、そのイベントはすべての購読者が現在のイベントを受け取った後に続くため、全員が起きた順にイベントを受け取ります。コマンドへの応答である `OnSceneCommandRejected` だけは、呼び出しの中で届きます。
 
@@ -1044,7 +1044,7 @@ URP パッケージ (**Mu3 Library URP**):
 Watermelon Game パッケージ (**Mu3 Library Game - Watermelon**):
 - **Fruit item indexes**: ボード設定は常に11個のフルーツ項目を含み、0始まりのリスト index でアクセスします。
 - **Item contact area**: board 基準の resize が item collider の大きさを合わせるため、どの `BoardConfig` でも item index ごとの接触領域は同じです。`BoardItemInfo.ColliderScale` は collider が sprite に占める割合を、`BoardItemInfo.ColliderOffset` は collider 直径に対する比率でその中心を決め、sprite は collider を包むように描かれます。
-- **Board fitting**: `BoardArea.Fit(...)` で設定したカメラビューポートの padding 内にボードスプライトを合わせられます。ボードは、横に残る余白の中で `BoardArea.Pivot` が決める位置に置かれ、`BoardController.Prepare()` はその時点の画面に合わせて配置し直します。
+- **Board fitting**: `BoardArea.Fit(...)` で設定したカメラビューポートの padding 内にボードスプライトを合わせられます。ボードは、横に残る余白の中で `BoardArea.Pivot` が決める位置に置かれ、`BoardController.Prepare()` は、その時点の画面にボードを合わせ直します。
 - **Board collision boundaries**: `BoardArea.SetOutColliders()` で item-area viewport padding を基準に left、right、bottom の `BoxCollider2D` 境界を生成・更新でき、top は開いたままにします。
 - **Board-relative coordinate conversions**: `BoardArea` は world、screen、local の正規化位置変換と初期化安全な `Try...` variant を提供します。
 - **Board input**: `InputHandler` は、Input System パッケージがインストールされていて Active Input Handling がそのバックエンドを有効にしていれば Input System を、それ以外は Input Manager を読みます。UI の上で押した入力はドラッグを始めず、`InputHandler.DragStartFilter` でプロジェクト独自のルールにより押下を止められ、離す前に取り上げられたドラッグは保持中のアイテムを手に残したままキャンセルされます。
