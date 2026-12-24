@@ -2,7 +2,9 @@
     "name": "Mu3Library.InputSystem.Tests.Editor",
     "rootNamespace": "Mu3Library.Tests",
     "references": [
+        "Mu3Library.Editor",
         "Mu3Library.InputSystem",
+        "Mu3Library.InputSystem.Editor",
         "Unity.InputSystem",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
