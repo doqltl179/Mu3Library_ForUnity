@@ -1023,6 +1023,7 @@ The main features of the URP and Watermelon Game packages are listed under their
 
 URP package (**Mu3 Library URP**):
 - **Camera Stack Helper**: `Mu3Library.URP.Cam.CameraStackSetter` adds `SetCameraStackToMain(...)` and `SetCameraStack(...)` helpers so any URP overlay camera can be inserted into `Camera.main` or an explicit root camera stack with optional insertion index control
+- **Screen effects**: `Mu3Library.URP.ScreenEffect.ScreenEffectManager` draws the grayscale, gaussian blur, depth outline, and shake effects, or your own `IScreenEffect`, on the cameras you choose. Only a camera with **Post Processing** turned on shows them. `SetRenderPassEvent(...)` sets when an effect is drawn. For the package's effects, use `BeforeRenderingPostProcessing` (the default) or `AfterRenderingPostProcessing`, which work on a single camera and on every camera of a stack. At `AfterRendering` the image of a single camera, or of the last camera of a stack, is already on the screen, so they draw nothing there and log a warning. A pass of your own gets the same by deriving from `ScreenPassBase` and drawing with `BlitCameraColor(...)`; one that only replaces `cameraColor` after post-processing loses its image on a camera that is not the last of its stack
 
 Watermelon Game package (**Mu3 Library Game - Watermelon**):
 - **Fruit item indexes**: The board configuration always contains 11 fruit entries, addressed by zero-based list index
