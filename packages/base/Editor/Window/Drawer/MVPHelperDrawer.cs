@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using Mu3Library.Editor.FileUtil;
 using UnityEditor;
 using UnityEngine;
@@ -407,18 +406,6 @@ namespace Mu3Library.Editor.Window.Drawer
                 Header = $"public class {className} : Arguments",
                 Content = new List<object> { "" }
             };
-        }
-
-        private void AppendLine(StringBuilder sb, string code = "", int spaceCount = 0)
-        {
-            if (spaceCount > 0)
-            {
-                sb.Append(' ', spaceCount).AppendLine(code);
-            }
-            else
-            {
-                sb.AppendLine(code);
-            }
         }
 
         private bool IsTypeExist(string fullName)

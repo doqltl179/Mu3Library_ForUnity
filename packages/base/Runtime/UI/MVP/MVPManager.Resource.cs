@@ -72,26 +72,7 @@ namespace Mu3Library.UI.MVP
             return go.GetComponent<Canvas>();
         }
 
-        private TView CreateView<TView>(Canvas layerCanvas) where TView : View
-        {
-            System.Type viewType = typeof(TView);
-            return CreateView(viewType, layerCanvas) as TView;
-        }
-
-        private View CreateView(System.Type viewType, Canvas layerCanvas)
-            => CreateView(viewType, layerCanvas, null);
-
-        private View CreateView(System.Type viewType, Canvas layerCanvas, Transform parentTransform)
-        {
-            if (!TryGetViewResource(viewType, out View resource))
-            {
-                return null;
-            }
-
-            return CreateView(resource, layerCanvas, parentTransform);
-        }
-
-        private View CreateView(View resource, Canvas layerCanvas, Transform parentTransform = null)
+        private View CreateView(View resource, Canvas layerCanvas)
         {
             if (resource == null)
             {
@@ -99,7 +80,7 @@ namespace Mu3Library.UI.MVP
                 return null;
             }
 
-            View inst = Object.Instantiate(resource, parentTransform != null ? parentTransform : layerCanvas.transform);
+            View inst = Object.Instantiate(resource, layerCanvas.transform);
 
             layerCanvas.CopyTo(inst.Canvas, true, true);
             inst.Canvas.overrideSorting = true;
@@ -124,8 +105,6 @@ namespace Mu3Library.UI.MVP
 
             return true;
         }
-
-        private string GetLayerName<TView>() where TView : View => GetLayerName(typeof(TView));
 
         private string GetLayerName(System.Type viewType)
         {

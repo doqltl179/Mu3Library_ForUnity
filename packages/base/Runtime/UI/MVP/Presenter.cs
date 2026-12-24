@@ -62,7 +62,6 @@ namespace Mu3Library.UI.MVP
 
         internal abstract void SetActiveView(bool active);
         internal abstract void OptimizeView();
-        internal abstract void ForceDestroyView();
         internal abstract void SetSortingOrder(int sortingOrder);
 
         protected IPresenter OpenAsChild<TPresenter>() where TPresenter : PresenterBase, new()
@@ -268,17 +267,6 @@ namespace Mu3Library.UI.MVP
 
             _view.transform.SetAsLastSibling();
             // _view.Stretch();
-        }
-
-        internal sealed override void ForceDestroyView()
-        {
-            if (_view == null)
-            {
-                return;
-            }
-
-            _view.DestroySelf();
-            _view = null;
         }
 
         internal sealed override void SetSortingOrder(int sortingOrder)
