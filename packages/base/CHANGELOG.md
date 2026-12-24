@@ -6,6 +6,10 @@ Detailed per-release notes live in the repository root `CHANGELOG.md` under the 
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-25
+
+- See `base/0.34.0` in the repository root `CHANGELOG.md`. Highlights: `ReloadSingleScene()` and `ReloadSingleSceneAsync()` load the current scene again, for example to restart a level; the `Mu3Library/Update Package` menu moves packages that were installed at a release tag to their latest release; and four README samples (WebRequest, voice, state sync, debug console) are corrected.
+
 ## [0.33.0] - 2026-12-24
 
 - See `base/0.33.0` in the repository root `CHANGELOG.md`. Highlights: fixes across Audio, Scene Loader, Multiplayer state sync, MVP, Debug Console, and Particle, and in the Resources Path Exporter; `IAudioManager.StopBgmPlaylist(clips)` stops the BGM only while the playlist started with that same array runs; and an awaited scene command that a preloaded scene holds back returns `false` at once with `SceneCommandRejectReason.ActivationPending` instead of never returning.

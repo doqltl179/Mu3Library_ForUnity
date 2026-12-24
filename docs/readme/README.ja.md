@@ -62,19 +62,19 @@
 3. 以下のURLのいずれかを入力:
    ```
     # Base パッケージ
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/base#base/v0.33.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/base#base/v0.34.0
 
     # Notifications パッケージ
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/notifications#notifications/v0.1.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/notifications#notifications/v0.1.1
 
     # Input System パッケージ（先に Base をインストール）
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/inputsystem#inputsystem/v0.1.1
 
     # Localization パッケージ（先に Base をインストール）
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/localization#localization/v0.1.1
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/localization#localization/v0.1.2
 
     # Addressables パッケージ（先に Base をインストール）
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/addressables#addressables/v0.3.0
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/addressables#addressables/v0.3.1
 
     # DI パッケージ（先に Base をインストール）
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/di#di/v0.2.1
@@ -82,14 +82,16 @@
     # Steam パッケージ（先に Steamworks.NET と Base をインストール）
     https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/steam#steam/v0.4.0
 
-    # URP パッケージ（先に Base をインストール）
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/urp#urp/v0.5.1
+    # URP パッケージ
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/urp#urp/v0.6.0
 
     # Watermelon Game パッケージ（先に Base をインストール）
-    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/game/watermelon#game/watermelon/v0.8.2
+    https://github.com/doqltl179/Mu3Library_ForUnity.git?path=packages/game/watermelon#game/watermelon/v0.8.3
    ```
 
-URP と Watermelon Game はどちらも Base に依存するため、どちらよりも先に Base をインストールしてください。Watermelon Game に URP は必要ありません。
+Watermelon Game は Base に依存するため、先に Base をインストールしてください。URP は必要ありません。
+
+URP パッケージは、Universal Render Pipeline 向けのスクリーンエフェクトとカメラスタックのヘルパーを含みます。ほかの Mu3Library パッケージは必要ありません。
 
 Notifications パッケージは Android と iOS のローカル通知を扱います。ほかの Mu3Library パッケージは必要ありません。
 
@@ -115,8 +117,17 @@ Steam パッケージは、マルチプレイのないゲームのために Stea
     - `packages/addressables/package.json`（先に Base をインストール）
     - `packages/di/package.json`（先に Base をインストール）
     - `packages/steam/package.json`（先に Steamworks.NET と Base をインストール）
-    - `packages/urp/package.json`（先に Base をインストール）
+    - `packages/urp/package.json`
     - `packages/game/watermelon/package.json`（先に Base をインストール）
+
+### アップデート
+Base に含まれるエディターメニューの `Mu3Library` > `Update Package` は、Git URL でインストールしたパッケージを更新し、結果を Console に出力します。`All` はインストール済みの Mu3Library パッケージをまとめて更新し、ほかの項目はそれぞれ 1 つのパッケージを更新します。
+
+- 上の URL のようにリリースタグでインストールしたパッケージは、最新のリリースに更新されます。
+- ブランチでインストールしたパッケージは、そのブランチの最新のコミットに更新されます。
+- ディスクからインストールしたパッケージはそのまま残ります。代わりに、クローンしたリポジトリを更新してください。
+
+Watermelon Game が Base の新しいバージョンを必要とするように、新しいリリースには、別のパッケージのより新しいバージョンが必要になることがあります。1 つだけを更新したい場合を除き、`All` を使ってください。
 
 ## 📚 コアモジュール
 
@@ -363,7 +374,12 @@ _sceneLoaderEventBus.OnSceneLoadFailed += info =>
 
 await _sceneLoader.LoadSingleSceneAsync("Main");
 await _sceneLoader.LoadSingleSceneWithAddressablesAsync("Sample_Addressables");
+
+// レベルをやり直します: 現在のシーンをもう一度ロードします。
+await _sceneLoader.ReloadSingleSceneAsync();
 ```
+
+すでに開いている現在のシーンを、その名前かロードに使った Addressables キーでロードしても、シーンはそのまま残ります。何もロードされず、イベントも発生せず、await する形式はすぐに `true` を返します。レベルをやり直すには、`ReloadSingleScene` か `ReloadSingleSceneAsync` を使ってください。どちらも現在のシーンを、ロードしたときと同じ方法、つまり名前か Addressables キーでもう一度ロードし、通常の single シーンのロードと同じイベントを発生させます。そのため、`OnSingleSceneLoaded` を待つローディング画面は閉じます。await する形式は、シーンが再びロードされると `true` を、コマンドが拒否されるか Addressables のロードが失敗すると `false` を返します。通常の single シーンのロードと同じく、additive シーンはアンロードされ、別のシーンがロード中、プリロード済み、またはアンロード中の間は、コマンドが `Busy` として拒否されます。現在のシーンは、`CurrentSceneName` が示すシーンです。ローダーの作成時に開いていたシーン（たいていはゲームの最初のシーン）は名前でロードされるため、ビルドに含まれている必要があります。
 
 これらのイベントのハンドラーは、どれも次のコマンドを出せます。シーンがロードされたら次のロードを、プリロードされたらアクティブ化を行う、といった使い方です。コマンドはすぐに有効になり、そのイベントはすべての購読者が現在のイベントを受け取った後に続くため、全員が起きた順にイベントを受け取ります。コマンドへの応答である `OnSceneCommandRejected` だけは、呼び出しの中で届きます。
 
@@ -452,6 +468,14 @@ _flow.Dispose();
 HTTPリクエストを簡単に処理します。
 
 ```csharp
+// リクエスト本文は JsonUtility が書き出すため、[Serializable] クラスを渡します。匿名型は {} と書き出されます。
+[Serializable]
+public class ScoreRequest
+{
+    public string username;
+    public int score;
+}
+
 [Inject] private IWebRequestManager _webRequest;
 
 // GETリクエスト
@@ -461,8 +485,8 @@ _webRequest.Get<string>("https://api.example.com/data", response =>
 });
 
 // POSTリクエスト
-var requestBody = new { username = "player", score = 100 };
-_webRequest.Post<object, ServerResponse>("https://api.example.com/submit", requestBody, response =>
+var requestBody = new ScoreRequest { username = "player", score = 100 };
+_webRequest.Post<ScoreRequest, ServerResponse>("https://api.example.com/submit", requestBody, response =>
 {
     Debug.Log($"Success: {response.message}");
 });
@@ -593,6 +617,7 @@ using UnityEngine;
 public class ConsoleSetup : MonoBehaviour
 {
     private DebugConsoleManager _console;
+    private DebugConsoleView _view;
 
     private void Awake()
     {
@@ -610,12 +635,21 @@ public class ConsoleSetup : MonoBehaviour
         _console.PlayerConsoleEnabled = _settings.AllowPlayerConsole;
         _console.OnProgressModified += commandName => _saveData.UsedConsole = true;
 
-        DebugConsoleView.Create(_console);   // ` キーで開きます
+        _view = DebugConsoleView.Create(_console);   // ` キーで開きます
     }
 
     private void GiveItem(int item, int count = 1) { /* ... */ }
 
-    private void OnDestroy() => _console.Dispose();
+    private void OnDestroy()
+    {
+        // Create が作るビューはシーンをロードしても残るため、ビューが描画するコンソールと一緒に破棄します。
+        if (_view != null)
+        {
+            Destroy(_view.gameObject);
+        }
+
+        _console.Dispose();
+    }
 }
 ```
 
@@ -758,6 +792,16 @@ _manager.OnParticipantLeft += (participant, reason) =>
     }
 };
 
+// VoicePlayer はゲームのキャラクター上で再生するため、ゲームやセッションが終わったらすべて片付けます。
+_manager.OnReturnedToLobby += ClearVoicePlayers;
+_manager.OnStateChanged += change =>
+{
+    if (change.Current == SessionState.Offline)
+    {
+        ClearVoicePlayers();
+    }
+};
+
 // プッシュトゥトーク。
 public void SetTalking(bool talking)
 {
@@ -784,10 +828,19 @@ foreach (VoicePlayer player in _voicePlayers.Values)
 
 private void OnVoice(MessageContext context, ReadOnlySpan<byte> payload)
 {
-    if (!_voicePlayers.TryGetValue(context.Sender, out VoicePlayer player))
+    if (!_voicePlayers.TryGetValue(context.Sender, out VoicePlayer player) || player.Source == null)
     {
+        player?.Dispose(); // 別のレベルをロードした後のように、キャラクターがなくなっています
+        _voicePlayers.Remove(context.Sender);
+
         // 話者のキャラクターにある AudioSource。ゲームが探して渡します。
-        player = new VoicePlayer(VoiceSourceOf(context.Sender), _voice.VoiceSampleRate);
+        AudioSource source = VoiceSourceOf(context.Sender);
+        if (source == null)
+        {
+            return; // ゲームの終了後にボイスが届いたときのように、キャラクターがありません
+        }
+
+        player = new VoicePlayer(source, _voice.VoiceSampleRate);
         _voicePlayers.Add(context.Sender, player);
     }
 
@@ -795,6 +848,16 @@ private void OnVoice(MessageContext context, ReadOnlySpan<byte> payload)
     {
         player.Write(samples);
     }
+}
+
+private void ClearVoicePlayers()
+{
+    foreach (VoicePlayer player in _voicePlayers.Values)
+    {
+        player.Dispose();
+    }
+
+    _voicePlayers.Clear();
 }
 ```
 - **状態同期**: `StateSyncManager`（`Mu3Library.Multiplayer.Sync`）は、バイト予算の範囲で、ゲームの状態を全プレイヤーで同じに保ちます。そのため、毎フレーム状態が変わるシステムが、それぞれ独自のメッセージを送る必要はありません。各システムは、`SyncState` のサブクラスか独自の `ISyncState` の中で、状態が何を持ち、どれだけの精度で書き込むかを決めます。状態全体の書き込みを用意し、オーバーライドすれば変わった部分の書き込みも用意できます。どれだけをいつ送るかはマネージャーが決めます。`StateSyncConfig.TickIntervalSeconds` ごと（既定では毎秒 20 回）に、変わった状態をプレイヤーと送信モードごとに 1 つのメッセージにまとめ、各プレイヤーに最大 `MaxBytesPerTick`（既定 512 バイト）を送ります。収まらない状態は後のティックまで待ち、そのティックで送る状態は優先度と待った時間で選ばれます。変更を受け取れなかったプレイヤー、ゲーム中に参加したプレイヤー、自分の枠に戻ったプレイヤーは状態全体を受け取ります。ホストは自分が所有する状態を送り、自分のキャラクターのようにクライアントが所有する状態は、同じ予算の範囲でそのクライアントからホストへ送られ、ほかのプレイヤーに転送されます。既定の信頼性なしの状態は、`FullStateIntervalSeconds`（既定 1 秒）ごとにも状態全体が送られるため、更新を失ったコピーも追いつきます。信頼性ありの状態は、ドアのように時々しか変わらない状態に向いています。関心フィルターを使うと、ホストは近くにいるプレイヤーのように、自分が選んだプレイヤーにだけ状態を送れます。`TransformSync` は Transform の位置と回転を量子化して同期し、更新のあいだで各コピーを滑らかに動かします。マネージャーはゲームの実行中（`SessionState.InGame`）に同期します。`CheckRateLimits` は、クライアントが送る量がセッションの送信量の制限に収まるかを示します。マネージャーも各ゲームの開始時にこれを確認し、収まらなければログに出します。Multiplayer Debugger は、各ティックで各プレイヤーに送った内容を表示します。
@@ -811,6 +874,9 @@ _sync = new StateSyncManager(_manager, new StateSyncConfig(SyncMessage));
 // ゲームが始まったら、全プレイヤーが同じ状態を同じ ID で登録します。
 _manager.OnGameStarted += startData =>
 {
+    // 次のゲームで自分の枠に戻ったプレイヤーは、前のゲームの終了を通知されていません。
+    ClearSyncedStates();
+
     _transforms.Add(new TransformSync(1, _boss.transform));
     _sync.Register(_transforms[_transforms.Count - 1]); // ホストが送ります
     foreach (Participant participant in _manager.Participants)
@@ -973,11 +1039,12 @@ URP と Watermelon Game パッケージの主な機能を、パッケージご�
 
 URP パッケージ (**Mu3 Library URP**):
 - **Camera Stack Helper**: `Mu3Library.URP.Cam.CameraStackSetter` が `SetCameraStackToMain(...)` と `SetCameraStack(...)` helper を提供し、任意の URP overlay camera を `Camera.main` または明示的な root camera stack に挿入しつつ、必要に応じて挿入 index を制御できます。
+- **Screen effects**: `Mu3Library.URP.ScreenEffect.ScreenEffectManager` が、grayscale、gaussian blur、depth outline、shake の各エフェクトや独自の `IScreenEffect` を、選んだカメラに描画します。表示されるのは、**Post Processing** を有効にしたカメラだけです。`SetRenderPassEvent(...)` は、エフェクトを描画するタイミングを決めます。パッケージのエフェクトには、`BeforeRenderingPostProcessing`（既定値）か `AfterRenderingPostProcessing` を使ってください。どちらも、単独のカメラでも、スタックのすべてのカメラでも機能します。`AfterRendering` では、単独のカメラやスタックの最後のカメラの画像はすでに画面に出ているため、何も描画せずに警告をログに出します。独自のパスも、`ScreenPassBase` を継承して `BlitCameraColor(...)` で描画すれば同じように機能します。ポストプロセスの後に `cameraColor` を差し替えるだけのパスは、スタックの最後ではないカメラで画像を失います。
 
 Watermelon Game パッケージ (**Mu3 Library Game - Watermelon**):
 - **Fruit item indexes**: ボード設定は常に11個のフルーツ項目を含み、0始まりのリスト index でアクセスします。
 - **Item contact area**: board 基準の resize が item collider の大きさを合わせるため、どの `BoardConfig` でも item index ごとの接触領域は同じです。`BoardItemInfo.ColliderScale` は collider が sprite に占める割合を、`BoardItemInfo.ColliderOffset` は collider 直径に対する比率でその中心を決め、sprite は collider を包むように描かれます。
-- **Board fitting**: `BoardArea.Fit(...)` で設定したカメラビューポートの padding 内にボードスプライトを合わせられます。
+- **Board fitting**: `BoardArea.Fit(...)` で設定したカメラビューポートの padding 内にボードスプライトを合わせられます。ボードは、横に残る余白の中で `BoardArea.Pivot` が決める位置に置かれ、`BoardController.Prepare()` は、その時点の画面にボードを合わせ直します。
 - **Board collision boundaries**: `BoardArea.SetOutColliders()` で item-area viewport padding を基準に left、right、bottom の `BoxCollider2D` 境界を生成・更新でき、top は開いたままにします。
 - **Board-relative coordinate conversions**: `BoardArea` は world、screen、local の正規化位置変換と初期化安全な `Try...` variant を提供します。
 - **Board input**: `InputHandler` は、Input System パッケージがインストールされていて Active Input Handling がそのバックエンドを有効にしていれば Input System を、それ以外は Input Manager を読みます。UI の上で押した入力はドラッグを始めず、`InputHandler.DragStartFilter` でプロジェクト独自のルールにより押下を止められ、離す前に取り上げられたドラッグは保持中のアイテムを手に残したままキャンセルされます。
@@ -1028,7 +1095,7 @@ IssueとPull Requestを歓迎します！以下の点にご注意ください:
 - Addressables: `com.github.doqltl179.mu3library.addressables`（Base に依存）
 - DI: `com.github.doqltl179.mu3library.di`（Base に依存）
 - Steam: `com.github.doqltl179.mu3library.steam`（Base に依存、Steamworks.NET が必要）
-- URP: `com.github.doqltl179.mu3library.urp`（Base に依存）
+- URP: `com.github.doqltl179.mu3library.urp`
 - Watermelon Game: `com.github.doqltl179.mu3library.game.watermelon`（Base に依存）
 - バージョンとリリースノート: [変更履歴](../changelog/CHANGELOG.ja.md)
 
