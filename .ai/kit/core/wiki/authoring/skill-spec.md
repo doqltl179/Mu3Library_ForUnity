@@ -48,16 +48,21 @@ A skill links to the policy it applies instead of restating it. Example: `git-co
 
 ## Frontmatter
 
+Write values per «Frontmatter Form» in [README.md](README.md).
+
 | Field | Required | Rule |
 |---|---|---|
 | `name` | yes | Lowercase kebab-case, ≤ 64 chars, equal to the folder name, unique across core and project. Prefix `git-`, `github-`, or `kit-` for those categories |
-| `description` | yes | ≤ 600 chars. What it does, then "Use when …". Tools match requests against this text |
+| `description` | yes | ≤ 600 chars. What it does, then "Use when …". Tools match requests against this text, but some leave it out of their skill list («Tool Notes» in [tool-adapters.md](../integration/tool-adapters.md)) |
 | `category` | yes | A value from «Categories» |
 | `volatility` | core skills | See «Metadata» in [freshness-policy.md](../evolution/freshness-policy.md), which makes it optional on project skills |
 | `reviewed` | core skills | `YYYY-MM-DD` |
-| `scope` | no | `kit-repo`: the skill is active only in the kit's own repository, so installed projects neither render nor catalog it. Set it when «Do Not Use When» rules out every installed project |
+| `scope` | no | `kit-repo`: the skill is active only in the kit's own repository, so installed projects neither render nor catalog it. Set it when «Do Not Use When» rules out every installed project. `opt-in`, for core skills only: the skill is active only in a project whose profile names it in `[skills].enabled`; `"*"` and `"@<category>"` leave it out. Set it when a project must choose the skill first, for example because it sends content to an outside service |
+| `targets` | no | The tool targets the skill is rendered for, of those that have a skill folder: `claude`, `codex`, `copilot`, `antigravity`. Without it, the skill is rendered for each of them that the project uses. Set it when the steps need something only these tools have. Another tool that reads the same folder still sees the skill, so «Do Not Use When» rules that case out too |
 
 Only `name` and `description` are rendered into tool folders; the other fields are kit metadata.
+
+A «Do Not Use When» bullet whose only arrow leads to an `opt-in` skill, or one with `targets`, is left out of each skill folder that does not hold that skill.
 
 ## Body Shape
 

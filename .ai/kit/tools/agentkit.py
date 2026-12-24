@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import difflib
 import fnmatch
 import hashlib
 import json
@@ -20,6 +21,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -29,16 +32,46 @@ import tomllib  # noqa: E402
 
 KIT_ROOT = Path(__file__).resolve().parent.parent
 CORE = KIT_ROOT / "core"
+RADAR = CORE / "wiki" / "evolution" / "tech-radar.md"
 GEN_MARK = "agentkit:generated"
 PAYLOAD = ["core", "tools/agentkit.py", "VERSION", "CHANGELOG.md", "LICENSE"]
+# Files that Python, an operating system, or an editor leaves in any folder; nobody wrote them. Only `__pycache__` counts
+# as a folder: others may hold real files, such as `Samples~/` in a Unity package.
+LEFTOVER_RE = re.compile(r"(?:^|/)(?:__pycache__/.*|\.DS_Store|\._[^/]*|Thumbs\.db|desktop\.ini|\.directory|[^/]*~|\.[^/]*\.sw[a-p])$",
+                         re.I)
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TOOL_NAME_RE = re.compile(r"[A-Za-z0-9_*./-]+")   # A `tools.<tool>` entry in a binding: safe in a comma list and in YAML
 LINK_RE = re.compile(r"(!?\[[^\]\n]*\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
 REGION_RE = re.compile(r"(<!-- agentkit:begin (?P<name>[\w-]+) -->\n)(?P<body>.*?)(<!-- agentkit:end (?P=name) -->)", re.S)
 CONDITION_RE = re.compile(r"\{\{([a-z][a-z-]*)\|([^|{}\n]*)(?:\|([^|{}\n]*))?\}\}")
-SKILL_SCOPES = ["kit-repo"]  # Values of the optional skill field `scope`; skill-spec.md «Frontmatter» owns their meaning.
-PLATFORMS = ["github", "none"]  # Values of hosting.platform; the profile template's comment on the key owns their meaning.
+FRONTMATTER_KEY_RE = re.compile(r"""^([A-Za-z_][\w-]*(?=:)|[^\s#"'\[{-][^:]*?(?=\s*:(?:\s|$)))\s*:\s*(.*)$""")
+# The frontmatter fields each kind of doc has, by the shape of their value; the specs in core/wiki/authoring/ own their
+# meaning. Any other field is the project's own, in whatever shape it likes.
+FRONTMATTER_TEXTS = {
+    "agent": {"name", "description", "department", "tier", "access", "volatility", "reviewed", "extends"},
+    "skill": {"name", "description", "category", "volatility", "reviewed", "scope"},
+    "stack": {"id", "title", "kind", "volatility", "reviewed"},
+    "page": {"owns", "volatility", "reviewed"},
+}
+FRONTMATTER_LISTS = {"agent": set(), "skill": {"targets"}, "stack": {"applies_to", "related", "sources"},
+                     "page": {"applies_to", "sources"}}
+SKILL_SCOPES = ["kit-repo", "opt-in"]  # Values of the optional skill field `scope`; skill-spec.md «Frontmatter» owns their meaning.
+PROFILE_CHOICES = {  # Profile keys that take only these values; the template's comment on each key owns their meaning.
+    "hosting.platform": ["github", "none"],
+    "policy.commit_convention": ["conventional", "none"],
+    "policy.review_gate": ["all", "non-trivial", "none"],
+}
+# What the profile template shows only in comments, because the project names the entries ("*" is any name) or repeats them.
+PROFILE_OPEN = {
+    "commands": {"*": str},
+    "release": {"packages": [{"name": str, "version_file": str, "changelog": str, "tag_pattern": str}]},
+    "stack_paths": {"*": list},
+    "bindings": {"*": {"paths": list, "stacks": list, "commands": list, "notes": str, "tools": {"*": list}}},
+    "models": {"*": {"*": str}},
+}
+TYPE_TEXT = {str: "a string", bool: "true or false, without quotes", int: "a whole number, without quotes",
+             list: "a list of strings"}
 
 # Adapter table: the single owner of which files each AI tool reads. Rendered into tool-adapters.md.
 # `agent_context`: the entry file a rendered agent of the tool starts with in its context, when the tool documents one;
@@ -49,7 +82,7 @@ ADAPTERS: dict[str, dict[str, str | None]] = {
         "agents": ".claude/agents/{name}.md",
         "agent_context": "CLAUDE.md",
         "skills": ".claude/skills/{name}/",
-        "rules": ".claude/rules/stack-{id}.md (paths frontmatter)",
+        "rules": ".claude/rules/stack-{id}.md (paths frontmatter; plus excludeAgent when copilot is also a target)",
     },
     "codex": {
         "entry": "AGENTS.md (read natively)",
@@ -62,12 +95,13 @@ ADAPTERS: dict[str, dict[str, str | None]] = {
         "entry": ".github/copilot-instructions.md (points to AGENTS.md)",
         "agents": ".github/agents/{name}.agent.md",
         "agent_context": None,
-        "skills": ".github/skills/{name}/ (only when neither claude nor codex is a target; Copilot also reads their skill folders)",
+        "skills": ".github/skills/{name}/ (only a skill that goes to neither .claude/skills/ nor .agents/skills/, which Copilot "
+                  "also reads)",
         "rules": ".github/instructions/stack-{id}.instructions.md (applyTo)",
     },
-    "cursor": {
+    "grok": {
         "entry": "AGENTS.md (read natively)",
-        "agents": None,
+        "agents": ".cursor/agents/{name}.md",
         "agent_context": None,
         "skills": None,
         "rules": ".cursor/rules/stack-{id}.mdc (globs)",
@@ -79,15 +113,29 @@ ADAPTERS: dict[str, dict[str, str | None]] = {
         "skills": None,
         "rules": None,
     },
+    "antigravity": {
+        "entry": "AGENTS.md (read natively)",
+        "agents": ".agents/agents/{name}.md",
+        "agent_context": None,
+        "skills": ".agents/skills/{name}/",
+        "rules": ".agents/rules/stack-{id}.md (trigger: glob, with globs)",
+    },
 }
+SKILL_TARGETS = [t for t, adapter in ADAPTERS.items() if adapter["skills"]]  # Values of the optional skill field `targets`.
+# Targets whose tool got a new name: a profile with the old one is told the new one.
+RENAMED_TARGETS = {"cursor": "grok"}
 # Paths where AI tools look for instruction files. Files here that agentkit did not generate are reported,
 # because tools load them alongside the kit's files. Rendered into tool-adapters.md.
 INSTRUCTION_SURFACES = [
-    "**/AGENTS.md", "**/CLAUDE.md", "**/GEMINI.md", ".cursorrules", ".windsurfrules",
+    "**/AGENTS.md", "**/AGENTS.override.md", "**/CLAUDE.md", "**/GEMINI.md", ".cursorrules", ".windsurfrules",
     ".claude/agents/**", ".claude/commands/**", ".claude/rules/**", ".claude/skills/**",
-    ".codex/agents/**", ".agents/skills/**", ".cursor/rules/**",
-    ".github/copilot-instructions.md", ".github/agents/**", ".github/instructions/**",
+    ".codex/agents/**", ".codex/skills/**",
+    # Antigravity also reads the three other spellings of `.agents/`.
+    *(f"{root}/{kind}/**" for root in (".agents", ".agent", "_agents", "_agent") for kind in ("agents", "rules", "skills", "workflows")),
+    ".copilot/skills/**", ".github/copilot-instructions.md", ".github/agents/**", ".github/instructions/**",
     ".github/prompts/**", ".github/skills/**",
+    ".cursor/agents/**", ".cursor/rules/**", ".cursor/skills/**",
+    ".gemini/agents/**", ".gemini/skills/**", ".grok/agents/**", ".grok/rules/**", ".grok/skills/**",
 ]
 # Kit, overlay, and generated agent files: the paths «Editor Settings» and «Line Endings» in installation.md cover.
 AGENT_FILE_GLOBS = [".ai/**", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".claude/**", ".codex/**", ".agents/**", ".cursor/**",
@@ -108,19 +156,21 @@ GLOSSARY_TEMPLATE = "wiki/glossary.md"   # Under core/templates/project/; instal
 # `tools`: the only ones a read-only agent gets. Claude's list also leaves out MCP and app-injected tools, `Skill`, and
 # `ToolSearch`, whose definitions an inheriting agent carries into every dispatch; the role opens a skill's `SKILL.md`
 # from the catalog instead. A listed tool the session does not have, such as `PowerShell` where it is not turned on,
-# is not granted («Tool Notes» in tool-adapters.md).
+# is not granted («Tool Notes» in tool-adapters.md). Antigravity's names are the ones its guide for users of Claude Code
+# maps these tools to, plus `send_message`, with which a subagent answers its caller; a wrong name there can hang the agent.
 # `Kit.tool_allowlist` builds a card's list from these, its dispatch tool, and `tools.<tool>` in its binding.
 READ_ONLY_TOOLS = {
     "claude": ["Read", "Grep", "Glob", "Bash", "PowerShell", "WebFetch", "WebSearch"],
     "copilot": ["read", "search", "execute", "web"],
+    "antigravity": ["read_file", "run_command", "manage_task", "search_web", "send_message"],
 }
 # A read-only agent also goes without its tool's dispatch tool, so it dispatches no subagent (step 7 of «Role Protocol»
-# in delegation.md): both allowlists leave out `Agent` / `agent`. `orchestrator`, and a card that extends it, keeps it:
+# in delegation.md): the allowlists leave it out. `orchestrator`, and a card that extends it, keeps it:
 # a session started from an agent file, or a custom agent picked as the main chat agent, takes that file's tool limits
-# for the main conversation, where the orchestrator dispatches («Tool Notes» in tool-adapters.md). Copilot adds `agent`
-# to its list; Claude denies only the edit tools instead of listing allowed ones, so the main conversation keeps `Agent`
-# and its other tools.
-DISPATCH_TOOLS = {"copilot": "agent"}
+# for the main conversation, where the orchestrator dispatches («Tool Notes» in tool-adapters.md). Copilot and Antigravity
+# add the tool below to their list; Claude denies only the edit tools instead of listing allowed ones, so the main
+# conversation keeps `Agent` and its other tools.
+DISPATCH_TOOLS = {"copilot": "agent", "antigravity": "invoke_subagent"}
 DISPATCHER = "orchestrator"
 DISPATCHER_DENIED = {"claude": ["Edit", "Write", "NotebookEdit"]}   # `disallowedTools` of a Claude `orchestrator` file
 # Tools that `tools.<tool>` in a read-only role's binding may not add, by the names the tool's docs give them: the edit
@@ -131,6 +181,8 @@ BINDING_DENIED = {
     "claude": {"edit": ["Edit", "Write", "NotebookEdit"], "dispatch": ["Agent", "Task", "Workflow"]},
     "copilot": {"edit": ["edit", "MultiEdit", "Write", "NotebookEdit"],
                 "dispatch": ["agent", "custom-agent", "Task", "runSubagent"]},
+    "antigravity": {"edit": ["edit_file", "write_file", "replace_file_content", "write_to_file"],
+                    "dispatch": ["invoke_subagent", "define_subagent", "run_workflow"]},
 }
 # Codex has no per-agent read-only setting: `sandbox_mode` in an agent file does not override the parent session, so a
 # read-only card asks for it in `developer_instructions` instead («Tool Notes» in tool-adapters.md).
@@ -159,16 +211,31 @@ def posix(path: str | Path) -> str:
 
 
 def rel(path: Path, base: Path) -> str:
-    return posix(os.path.relpath(path, base))
+    """The path from `base`, or the full path when none leads there, as from one Windows drive to another."""
+    try:
+        return posix(os.path.relpath(path, base))
+    except ValueError:
+        return posix(os.path.abspath(path))
+
+
+def plain(data: bytes) -> bytes:
+    """Text without what a checkout or an editor adds to it: a byte-order mark and CRLF line endings."""
+    try:
+        return data.decode("utf-8-sig").replace("\r\n", "\n").encode("utf-8")
+    except UnicodeDecodeError:
+        return data
 
 
 def file_hash(path: Path) -> str:
-    data = path.read_bytes()
-    try:
-        data = data.decode("utf-8-sig").replace("\r\n", "\n").encode("utf-8")
-    except UnicodeDecodeError:
-        pass
-    return hashlib.sha256(data).hexdigest()
+    return hashlib.sha256(plain(path.read_bytes())).hexdigest()
+
+
+def expand_braces(pattern: str) -> list[str]:
+    """The patterns a glob with `{a,b}` groups stands for, for a tool that splits a list of globs at every comma."""
+    group = re.search(r"\{([^{}]*,[^{}]*)\}", pattern)
+    if not group:
+        return [pattern]
+    return [glob for part in group[1].split(",") for glob in expand_braces(pattern[:group.start()] + part + pattern[group.end():])]
 
 
 def glob_re(pattern: str) -> re.Pattern[str]:
@@ -235,8 +302,22 @@ def _inline_list(value: str) -> list[str]:
     return [_scalar(item) for item in items if item.strip()]
 
 
-def parse_frontmatter(text: str) -> tuple[dict | None, str]:
-    """Parse the flat YAML subset the kit uses: scalars, inline lists, and dash lists."""
+def _unread_form(value: str) -> str | None:
+    """How a one-line frontmatter value is written when agentkit does not read that form, else None."""
+    if value.startswith(("|", ">")):
+        return "starts a block scalar (`|` or `>`)"
+    closing = {"[": "]", '"': '"', "'": "'"}.get(value[:1])
+    if closing and (len(value) < 2 or not value.endswith(closing)):
+        return f"opens with `{value[0]}` but the line does not end with `{closing}`"
+    return None
+
+
+def parse_frontmatter(text: str, problems: list[str] | None = None) -> tuple[dict | None, str]:
+    """Parse the flat YAML subset the kit uses: one-line scalars, inline lists, and dash lists.
+
+    `problems` collects a message for each key whose value has another form and for each other line that fits nowhere.
+    The result is wrong or incomplete there, so `validate` reports the messages as errors.
+    """
     if not text.startswith("---\n"):
         return None, text
     end = text.find("\n---\n", 3)
@@ -247,26 +328,36 @@ def parse_frontmatter(text: str) -> tuple[dict | None, str]:
             return None, text
     block, body = text[4:end], text[end + 5:]
     meta: dict = {}
+    problems = [] if problems is None else problems
     key = None
-    for line in block.split("\n"):
-        if not line.strip() or line.lstrip().startswith("#"):
+    open_list = False   # Nothing follows `key:` on its line, so dash items belong to it.
+    reported = False    # `key` has a message already; its other lines need none.
+    for number, line in enumerate(block.split("\n"), 2):
+        line = line.rstrip()
+        if not line or line.lstrip().startswith("#"):
             continue
-        item = re.match(r"^\s+-\s*(.*)$", line)
-        if item and key is not None:
-            if not isinstance(meta.get(key), list):
-                meta[key] = []
+        item = re.match(r"^(?:\s+-\s*|-\s+)(.*)$", line)
+        pair = FRONTMATTER_KEY_RE.match(line)
+        if item and open_list:
+            form = _unread_form(item.group(1))
             meta[key].append(_scalar(item.group(1)))
+        elif pair:
+            key, value = pair.groups()
+            if key in meta:
+                problems.append(f"frontmatter line {number}: '{key}' appears a second time; keep one of the two")
+            open_list, reported = not value or value.startswith("#"), False
+            form = _unread_form(value)
+            meta[key] = [] if open_list else _inline_list(value) if value.startswith("[") else _scalar(value)
+        elif key is None or not line[0].isspace():
+            problems.append(f"frontmatter line {number}: {json.dumps(line, ensure_ascii=False)} is not `key: value`, "
+                            "with a space after the colon and no quotes around the key")
             continue
-        match = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", line)
-        if not match:
-            continue
-        key, value = match.group(1), match.group(2)
-        if value == "":
-            meta[key] = []
-        elif value.strip().startswith("["):
-            meta[key] = _inline_list(value)
         else:
-            meta[key] = _scalar(value)
+            form = "continues on this line"
+        if form and not reported:
+            problems.append(f"frontmatter line {number}: '{key}' {form}, which agentkit does not read; write the value on "
+                            "one line, in double quotes when it holds special characters, or a list as `- item` lines")
+            reported = True
     return meta, body
 
 
@@ -282,10 +373,12 @@ class Doc:
     meta: dict
     body: str
     origin: str  # "core" or "project"
+    problems: list[str] = field(default_factory=list)  # From parse_frontmatter
 
     @property
     def name(self) -> str:
-        return self.meta.get("name") or self.meta.get("id") or self.path.stem
+        return (self.meta.get("name") or self.meta.get("id")
+                or (self.path.parent.name if self.path.name == "SKILL.md" else self.path.stem))
 
 
 @dataclass
@@ -309,6 +402,10 @@ class Report:
 
 
 def parse_table(path: Path, name: str) -> list[list[str]]:
+    """The rows below the header of a marked table.
+
+    A break in the table stops the command, because the rows after it would go missing unnoticed.
+    """
     lines = read_text(path).split("\n")
     marker = f"<!-- agentkit:table {name} -->"
     try:
@@ -316,15 +413,23 @@ def parse_table(path: Path, name: str) -> list[list[str]]:
     except StopIteration:
         raise SystemExit(f"agentkit: table '{name}' not found in {path}")
     rows: list[list[str]] = []
-    for line in lines[start + 1:]:
-        if not line.startswith("|"):
-            if rows or line.strip():
-                break
+    ended = False
+    for number, line in enumerate(lines[start + 1:], start + 2):
+        if not line.strip():
+            ended = bool(rows)
             continue
+        if line.startswith("|") == ended:   # Text where a row belongs, or a row after the table ended.
+            raise SystemExit(f"agentkit: table '{name}' in {path} breaks at line {number}: start every row with '|', and "
+                             "leave no blank line or text between the marker and the last row; in an installed "
+                             "project, restore the file from git")
+        if ended:
+            break
         cells = [c.strip().strip("`").strip() for c in line.strip().strip("|").split("|")]
         if all(set(c) <= set("-: ") for c in cells):
             continue
         rows.append(cells)
+    if len(rows) < 2:
+        raise SystemExit(f"agentkit: table '{name}' in {path} has no rows; in an installed project, restore the file from git")
     return rows[1:]  # drop header
 
 
@@ -349,27 +454,39 @@ class Kit:
         self.budgets = [(glob_re(r[0]), r[0], int(r[1]))
                         for r in parse_table(CORE / "wiki" / "operating-model" / "context-budget.md", "budgets")]
         self.profile = self._load_profile()
-        self.agents = self._load_named(sorted((CORE / "agents").glob("*/*.md")), "core") \
-            | self._load_named(sorted((self.overlay / "agents").glob("*.md")), "project")
-        self.skills = self._load_named(sorted((CORE / "skills").glob("*/SKILL.md")), "core") \
-            | self._load_named(sorted((self.overlay / "skills").glob("*/SKILL.md")), "project")
-        self.stacks = self._load_named(sorted(p for p in (CORE / "stacks").glob("*/*.md")), "core")
-        self.pages = [self._doc(p, "core") for p in [CORE / "START.md", *sorted((CORE / "wiki").rglob("*.md"))]] \
-            + [self._doc(p, "project") for p in sorted((self.overlay / "wiki").rglob("*.md"))]
+        self.duplicates: list[tuple[str, Doc, Doc]] = []  # The kind, the doc left out, the doc that has the name
+        self.agents = self._load_named("agent", (CORE / "agents").glob("*/*.md"), (self.overlay / "agents").glob("*.md"))
+        self.skills = self._load_named("skill", (CORE / "skills").glob("*/SKILL.md"), (self.overlay / "skills").glob("*/SKILL.md"))
+        self.stacks = self._load_named("stack", (CORE / "stacks").glob("*/*.md"))
+        self.pages = [self._doc("page", p, "core") for p in [CORE / "START.md", *sorted((CORE / "wiki").rglob("*.md"))]] \
+            + [self._doc("page", p, "project") for p in sorted((self.overlay / "wiki").rglob("*.md"))]
 
     # loading -------------------------------------------------------------
     @staticmethod
-    def _doc(path: Path, origin: str) -> Doc:
-        meta, body = parse_frontmatter(read_text(path))
-        return Doc(path, meta or {}, body, origin)
+    def _doc(kind: str, path: Path, origin: str) -> Doc:
+        problems: list[str] = []
+        meta, body = parse_frontmatter(read_text(path), problems)
+        meta = meta or {}
+        for key, value in meta.items():   # Give each field its shape, so that its readers can rely on it.
+            if value and key in FRONTMATTER_LISTS[kind] and isinstance(value, str):
+                problems.append(f"frontmatter '{key}' must be a list, such as `[a, b]`")
+                meta[key] = [value]
+            elif value and key in FRONTMATTER_TEXTS[kind] and isinstance(value, list):
+                problems.append(f"frontmatter '{key}' must be one value, not a list")
+                meta[key] = ", ".join(value)
+        return Doc(path, meta, body, origin, problems)
 
-    def _load_named(self, paths: list[Path], origin: str) -> dict[str, Doc]:
+    def _load_named(self, kind: str, core: Iterable[Path], project: Iterable[Path] = ()) -> dict[str, Doc]:
+        """The docs by name. A name belongs to the first doc that has it; the others go to `duplicates`, for `validate`."""
         docs: dict[str, Doc] = {}
-        for path in paths:
+        for path, origin in [*((p, "core") for p in sorted(core)), *((p, "project") for p in sorted(project))]:
             if path.name == "CATALOG.md":
                 continue
-            doc = self._doc(path, origin)
-            docs[doc.name] = doc
+            doc = self._doc(kind, path, origin)
+            if doc.name in docs:
+                self.duplicates.append((kind, doc, docs[doc.name]))
+            else:
+                docs[doc.name] = doc
         return docs
 
     def _load_profile(self) -> dict:
@@ -418,17 +535,26 @@ class Kit:
         return [n for n in self._select(self.skills, "skills", "category", report) if self.skill_applies(n)]
 
     def skill_applies(self, name: str) -> bool:
-        """Whether the profile allows the skill at all, whatever [skills] selects."""
+        """Whether the skill is active once "*" or its category selects it."""
         return self.skill_exclusion(name) is None
 
     def skill_exclusion(self, name: str) -> str | None:
-        """Why the profile rules the skill out whatever [skills] selects, or None when it does not."""
+        """Why the skill stays inactive although "*" or its category selects it, or None when it does not."""
         meta = self.skills[name].meta
         if meta.get("scope") == "kit-repo" and not self.kit_repo:
             return "its scope is kit-repo, so it is active only in the kit repository"
+        if meta.get("scope") == "opt-in" and name not in self.profile.get("skills", {}).get("enabled", []):
+            return "its scope is opt-in and [skills].enabled does not name it"
         if meta.get("category") == "github" and not profile_conditions(self.profile)["platform"]:
             return 'its category is github and hosting.platform is "none"'
+        if meta.get("targets") and not self.skill_tools(name):
+            return f"it is only for {', '.join(meta['targets'])}, which [tools].targets does not hold"
         return None
+
+    def skill_tools(self, name: str) -> list[str]:
+        """The project's targets the skill is for."""
+        only = self.skills[name].meta.get("targets")
+        return [t for t in self.targets() if not only or t in only]
 
     def bindings(self) -> dict[str, dict]:
         return self.profile.get("bindings", {})
@@ -446,8 +572,7 @@ class Kit:
         dispatches = DISPATCHER in (name, meta.get("extends"))
         if dispatches and tool in DISPATCHER_DENIED:
             return None
-        extra = self.bindings().get(name, {}).get("tools", {})
-        extra = extra.get(tool, []) if isinstance(extra, dict) else []
+        extra = self.bindings().get(name, {}).get("tools", {}).get(tool, [])
         return list(dict.fromkeys(READ_ONLY_TOOLS[tool] + ([DISPATCH_TOOLS[tool]] if dispatches else []) + extra))
 
     def denied_binding_tools(self, name: str, tool: str, entries: list[str]) -> list[str]:
@@ -547,6 +672,42 @@ def without_skills(body: str, names: set[str]) -> str:
     return body[:match.start(1)] + "\n".join(lines) + body[match.end(1):]
 
 
+def without_arrows(body: str, names: set[str]) -> str:
+    """Drop each «Do Not Use When» bullet of a skill body whose one arrow leads only to skills in `names`."""
+    match = re.search(r"^## Do Not Use When\n(.*?)(?=^## |\Z)", body, re.S | re.M)
+    if not match or not names:
+        return body
+
+    def leads_away(line: str) -> bool:
+        ends = line.split("→")[1:]
+        found = {n for n in re.findall(r"`([^`]+)`", ends[0]) if NAME_RE.match(n)} if len(ends) == 1 else set()
+        return bool(found) and found <= names
+
+    kept = "\n".join(line for line in match.group(1).split("\n") if not leads_away(line))
+    return body[:match.start(1)] + kept + body[match.end(1):]
+
+
+def skill_roots(tools: list[str]) -> list[str]:
+    """The folders to write a skill to so that each of `tools` finds it once."""
+    roots = []
+    if "claude" in tools:
+        roots.append(".claude/skills")
+    if "codex" in tools or "antigravity" in tools:
+        roots.append(".agents/skills")
+    if "copilot" in tools and not roots:
+        roots.append(".github/skills")
+    return roots
+
+
+def skill_row(doc: Doc, base: Path, scope: bool = False) -> str:
+    """A catalog row, which marks a skill that not every tool, or with `scope` not every project, has."""
+    marks = ["opt-in"] if scope and doc.meta.get("scope") == "opt-in" else []
+    if doc.meta.get("targets"):
+        marks.append(f"only for {', '.join(doc.meta['targets'])}")
+    mark = f" ({', '.join(marks)})" if marks else ""
+    return f"| [`{doc.path.parent.name}`]({rel(doc.path, base)}){mark} | {table_cell(doc.meta.get('description', ''))} |"
+
+
 def param_text(value: object) -> str:
     """Show a profile value in one table cell."""
     if isinstance(value, bool):
@@ -615,16 +776,13 @@ class Renderer:
                      "only points to it.\n")
         for name in kit.active_agents():
             self.render_agent(name, targets)
-        skill_roots = []
-        if "claude" in targets:
-            skill_roots.append(".claude/skills")
-        if "codex" in targets:
-            skill_roots.append(".agents/skills")
-        if "copilot" in targets and not skill_roots:
-            skill_roots.append(".github/skills")
-        for name in kit.active_skills():
-            for root in skill_roots:
-                self.render_skill(name, root)
+        active_skills = kit.active_skills()
+        roots = {n: skill_roots(kit.skill_tools(n)) for n in kit.skills}
+        limited = {n for n, d in kit.skills.items() if d.meta.get("scope") == "opt-in" or d.meta.get("targets")}
+        for name in active_skills:
+            for root in roots[name]:
+                # A skill must not send the reader to an opt-in or tool-limited skill that this folder does not hold.
+                self.render_skill(name, root, {n for n in limited if n not in active_skills or root not in roots[n]})
         for stack_id in kit.active_stacks():
             self.render_stack_rules(stack_id, targets)
         for page in kit.pages:
@@ -778,14 +936,17 @@ class Renderer:
             elif read_only and dispatches:
                 fm.append(f"disallowedTools: {', '.join(DISPATCHER_DENIED['claude'])}")
             self.add(f".claude/agents/{name}.md", "\n".join(fm + ["---", marker, "", self.agent_body(name, "claude")]))
-        if "copilot" in targets:
+        for tool in [t for t in ("copilot", "grok", "antigravity") if t in targets]:
             fm = ["---", f"name: {name}", f"description: {yaml_str(desc)}"]
-            allowed = kit.tool_allowlist(name, "copilot")
+            allowed = kit.tool_allowlist(name, tool)
             if allowed:
                 fm.append(f"tools: {json.dumps(allowed)}")
-            if models.get("copilot", {}).get(tier):
-                fm.append(f"model: {yaml_str(models['copilot'][tier])}")
-            self.add(f".github/agents/{name}.agent.md", "\n".join(fm + ["---", marker, "", self.agent_body(name, "copilot")]))
+            if read_only and tool == "grok":
+                fm.append("readonly: true")   # Grok Build documents no tool list, only this key («Tool Notes»).
+            if models.get(tool, {}).get(tier):
+                fm.append(f"model: {yaml_str(models[tool][tier])}")
+            self.add(ADAPTERS[tool]["agents"].format(name=name),
+                     "\n".join(fm + ["---", marker, "", self.agent_body(name, tool)]))
         if "codex" in targets:
             body = self.agent_body(name, "codex", read_only)
             lines = [f"# {GEN_MARK} from {', '.join(sources)}. Do not edit: change the source, then run `{kit.cli} sync`.",
@@ -800,17 +961,17 @@ class Renderer:
             self.add(f".codex/agents/{name}.toml", "\n".join(lines) + "\n")
 
     # skills -------------------------------------------------------------
-    def render_skill(self, name: str, root: str) -> None:
+    def render_skill(self, name: str, root: str, absent: set[str]) -> None:
         doc = self.kit.skills[name]
         src_dir = doc.path.parent
         dest_dir = self.p / root / name
         for path in sorted(src_dir.rglob("*")):
-            if not path.is_file():
+            if not path.is_file() or LEFTOVER_RE.search(rel(path, src_dir)):
                 continue
             relpath = f"{root}/{name}/{rel(path, src_dir)}"
             if path.name == "SKILL.md":
                 fm = ["---", f"name: {name}", f"description: {yaml_str(doc.meta.get('description', ''))}", "---"]
-                body = rewrite_links(doc.body.strip("\n"), src_dir, self.p, dest_dir, src_dir)
+                body = rewrite_links(without_arrows(doc.body, absent).strip("\n"), src_dir, self.p, dest_dir, src_dir)
                 self.add(relpath, "\n".join(fm + [md_marker(self.kit, [self.src(doc.path)]), "", body]) + "\n")
             elif path.suffix == ".md":
                 text = rewrite_links(read_text(path), path.parent, self.p, dest_dir / rel(path.parent, src_dir), src_dir)
@@ -831,14 +992,24 @@ class Renderer:
         marker = md_marker(self.kit, sources)
         body = rewrite_links(doc.body.strip("\n"), doc.path.parent, self.p) + "\n"
         if "claude" in targets:
-            fm = ["---", "paths:"] + [f"  - {yaml_str(p)}" for p in paths] + ["---"]
+            fm = ["---", "paths:"] + [f"  - {yaml_str(p)}" for p in paths]
+            if "copilot" in targets:
+                # Copilot CLI reads `.claude/rules/` too, so without this key it loads the rule a second time next to
+                # its own `.github/instructions/` copy; Claude Code ignores the key («Tool Notes» in tool-adapters.md).
+                fm.append('excludeAgent: "cloud-agent"')
+            fm.append("---")
             self.add(f".claude/rules/{rule_id}.md", "\n".join(fm + [marker, "", body]))
         if "copilot" in targets:
             fm = ["---", f"applyTo: {yaml_str(','.join(paths))}", "---"]
             self.add(f".github/instructions/{rule_id}.instructions.md", "\n".join(fm + [marker, "", body]))
-        if "cursor" in targets:
+        if "grok" in targets:
             fm = ["---", f"description: {yaml_str(description)}", f"globs: {','.join(paths)}", "alwaysApply: false", "---"]
             self.add(f".cursor/rules/{rule_id}.mdc", "\n".join(fm + [marker, "", body]))
+        if "antigravity" in targets:
+            # Antigravity drops a rule file without a valid `trigger`, and does not say so.
+            globs = ", ".join(dict.fromkeys(glob for path in paths for glob in expand_braces(path)))
+            fm = ["---", "trigger: glob", f"globs: {yaml_str(globs)}", f"description: {yaml_str(description)}", "---"]
+            self.add(f".agents/rules/{rule_id}.md", "\n".join(fm + [marker, "", body]))
 
     # catalogs -----------------------------------------------------------
     def catalog_md(self) -> str:
@@ -871,7 +1042,7 @@ class Renderer:
             if not names:
                 continue
             lines += [f"### {cat}", "", "| Skill | Use when |", "|---|---|"]
-            lines += [f"| [`{n}`]({rel(kit.skills[n].path, self.p)}) | {table_cell(kit.skills[n].meta.get('description', ''))} |" for n in names]
+            lines += [skill_row(kit.skills[n], self.p) for n in names]
             lines.append("")
         lines += ["## Stack Packs", ""]
         stacks = kit.active_stacks()
@@ -904,7 +1075,7 @@ class Renderer:
             if not names:
                 continue
             out += [f"## {cat}", "", "| Skill | Use when |", "|---|---|"]
-            out += [f"| [`{n}`]({rel(kit.skills[n].path, CORE / 'skills')}) | {table_cell(kit.skills[n].meta.get('description', ''))} |" for n in names]
+            out += [skill_row(kit.skills[n], CORE / "skills", scope=True) for n in names]
             out.append("")
         self.add("core/skills/CATALOG.md", "\n".join(out).rstrip() + "\n")
         out = [md_marker(kit, ["core/stacks/"]), "", "# Stack Pack Catalog", "", "Every core stack pack, by kind.", ""]
@@ -969,7 +1140,13 @@ def apply_regions(text: str, regions: dict[str, str]) -> str:
 # --------------------------------------------------------------------------- validation
 
 def validate(kit: Kit, report: Report) -> None:
-    names_seen: dict[str, Path] = {}
+    load_manifest(kit, report)
+    for kind, doc, first in kit.duplicates:
+        what = "stack pack id" if kind == "stack" else f"{kind} name"
+        report.error(f"{rel(doc.path, kit.project)}: duplicate {what} '{doc.name}' (also {rel(first.path, kit.project)}); "
+                     f"rename {'this one' if doc.origin == 'project' else 'one of them'}")
+        for problem in doc.problems:   # The checks below see only the doc that has the name.
+            report.error(f"{rel(doc.path, kit.project)}: {problem}")
     for doc in kit.agents.values():
         m = doc.meta
         where = rel(doc.path, kit.project)
@@ -998,17 +1175,9 @@ def validate(kit: Kit, report: Report) -> None:
         for skill in section_names(doc.body, "Skills"):
             if skill not in kit.skills:
                 report.error(f"{where}: 'Skills' names unknown skill '{skill}'")
-        _check_name(doc, names_seen, report, kit)
-    active_skills = set(kit.active_skills())
-    disabled = set(kit.profile.get("skills", {}).get("disabled", []))
-    for name in kit.active_agents():
-        # A skill the profile disables by name or rules out (platform, scope) is a choice, not an oversight.
-        missing = [s for s in section_names(kit.agents[name].body, "Skills")
-                   if s in kit.skills and s not in active_skills and s not in disabled and kit.skill_applies(s)]
-        if missing:
-            report.warn(f"active agent '{name}' lists inactive skill(s) {', '.join(missing)}; enable them in "
-                        "[skills] or accept that the role runs without them")
-    names_seen = {}
+            elif kit.skills[skill].meta.get("targets"):
+                report.error(f"{where}: 'Skills' names '{skill}', which has 'targets'; a card is the same for every tool")
+        _check_name(doc, report, kit)
     for doc in kit.skills.values():
         m = doc.meta
         where = rel(doc.path, kit.project)
@@ -1021,9 +1190,13 @@ def validate(kit: Kit, report: Report) -> None:
             report.error(f"{where}: unknown category '{m['category']}'")
         if "scope" in m and m["scope"] not in SKILL_SCOPES:
             report.error(f"{where}: unknown scope '{m['scope']}' (allowed: {', '.join(SKILL_SCOPES)})")
+        if m.get("scope") == "opt-in" and doc.origin == "project":
+            report.error(f"{where}: scope 'opt-in' is for core skills; a project skill is always active")
+        if "targets" in m and (not m["targets"] or not set(m["targets"]) <= set(SKILL_TARGETS)):
+            report.error(f"{where}: targets must list one or more of {', '.join(SKILL_TARGETS)}")
         if len(m.get("description", "")) > 600:
             report.error(f"{where}: description longer than 600 characters")
-        _check_name(doc, names_seen, report, kit)
+        _check_name(doc, report, kit)
     for doc in kit.stacks.values():
         m = doc.meta
         where = rel(doc.path, kit.project)
@@ -1055,11 +1228,10 @@ def validate(kit: Kit, report: Report) -> None:
             report.error(f"{where}: only project wiki pages take 'applies_to'; core path knowledge belongs in stack packs")
         if doc.meta.get("applies_to") and doc.origin == "project" and doc.path.parent != kit.overlay / "wiki" / "rules":
             report.error(f"{where}: pages with 'applies_to' load automatically and live in .ai/project/wiki/rules/")
-    start = CORE / "START.md"
-    for problem in condition_problems(parse_frontmatter(read_text(start))[1], profile_conditions(kit.profile)):
-        report.error(f"{rel(start, kit.project)}: {problem}")
     for doc in [*kit.agents.values(), *kit.skills.values(), *kit.stacks.values(), *kit.pages]:
         where = rel(doc.path, kit.project)
+        for problem in doc.problems:
+            report.error(f"{where}: {problem}")
         vol, rev = doc.meta.get("volatility"), doc.meta.get("reviewed", "")
         if vol and vol not in kit.cadence:
             report.error(f"{where}: unknown volatility '{vol}'")
@@ -1068,6 +1240,24 @@ def validate(kit: Kit, report: Report) -> None:
         if doc.origin == "project" and bool(vol) != bool(rev):
             report.warn(f"{where}: freshness tracks an overlay file only with both 'volatility' and 'reviewed'; add the "
                         f"missing one or remove '{'volatility' if vol else 'reviewed'}'")
+    for problem in radar_items(kit)[1]:
+        report.error(problem)
+    known = len(report.errors)
+    check_profile_shape(report, kit.user_profile, profile_schema(kit.default_profile))
+    if len(report.errors) > known:
+        return   # The checks below read the profile and rely on its types.
+    active_skills = set(kit.active_skills())
+    disabled = set(kit.profile.get("skills", {}).get("disabled", []))
+    for name in kit.active_agents():
+        # A skill the profile disables by name or rules out (platform, scope) is a choice, not an oversight.
+        missing = [s for s in section_names(kit.agents[name].body, "Skills")
+                   if s in kit.skills and s not in active_skills and s not in disabled and kit.skill_applies(s)]
+        if missing:
+            report.warn(f"active agent '{name}' lists inactive skill(s) {', '.join(missing)}; enable them in "
+                        "[skills] or accept that the role runs without them")
+    start = CORE / "START.md"
+    for problem in condition_problems(parse_frontmatter(read_text(start))[1], profile_conditions(kit.profile)):
+        report.error(f"{rel(start, kit.project)}: {problem}")
     validate_profile(kit, report)
 
 
@@ -1076,14 +1266,10 @@ def freshness_keys(doc: Doc) -> tuple[str, ...]:
     return ("volatility", "reviewed") if doc.origin == "core" else ()
 
 
-def _check_name(doc: Doc, seen: dict[str, Path], report: Report, kit: Kit) -> None:
+def _check_name(doc: Doc, report: Report, kit: Kit) -> None:
     name = doc.meta.get("name", "")
-    where = rel(doc.path, kit.project)
     if name and (not NAME_RE.match(name) or len(name) > 64):
-        report.error(f"{where}: name must be lowercase kebab-case, at most 64 characters")
-    if name in seen:
-        report.error(f"{where}: duplicate name '{name}' (also {rel(seen[name], kit.project)})")
-    seen[name] = doc.path
+        report.error(f"{rel(doc.path, kit.project)}: name must be lowercase kebab-case, at most 64 characters")
 
 
 def section_names(body: str, heading: str, arrow: bool = False) -> list[str]:
@@ -1098,6 +1284,44 @@ def section_names(body: str, heading: str, arrow: bool = False) -> list[str]:
             line = line.split("→", 1)[1]
         names += [n for n in re.findall(r"`([^`]+)`", line) if NAME_RE.match(n)]
     return names
+
+
+def profile_schema(defaults: dict) -> dict:
+    """The type of every profile key: a type, a table of keys, or a one-item list for a list of such tables."""
+    schema = {section: {key: type(value) for key, value in values.items()} for section, values in defaults.items()}
+    return schema | {section: schema.get(section, {}) | keys for section, keys in PROFILE_OPEN.items()}
+
+
+def check_profile_shape(report: Report, values: dict, schema: dict, path: str = "") -> None:
+    """Report profile keys and sections the schema lacks as warnings, and values of another type as errors."""
+    for key, value in values.items():
+        name = f"{path}{key}"
+        expected = schema.get(key, schema.get("*"))
+        if expected is None:
+            section = not path and isinstance(value, dict)
+            near = difflib.get_close_matches(key, schema, n=1, cutoff=0.75)
+            report.warn(f"profile {f'[{name}]' if section else name}: the kit does not read this "
+                        + ("section" if section else "key") + (f"; did you mean '{near[0]}'?" if near else ""))
+        elif isinstance(expected, dict):
+            if isinstance(value, dict):
+                check_profile_shape(report, value, expected, f"{name}.")
+            else:
+                report.error(f"profile {name}: must be a table, not {toml_value(value)}")
+        elif isinstance(expected, list):
+            if isinstance(value, list) and all(isinstance(entry, dict) for entry in value):
+                for index, entry in enumerate(value):
+                    check_profile_shape(report, entry, expected[0], f"{name}[{index}].")
+            else:
+                report.error(f"profile {name}: must be a list of tables, each under its own [[{name}]]")
+        elif type(value) is not expected or (expected is list and not all(isinstance(entry, str) for entry in value)):
+            report.error(f"profile {name}: must be {TYPE_TEXT[expected]}, not {toml_value(value)}")
+
+
+def unknown_tool(tool: str) -> str:
+    """Why `tool` is no target the kit renders for: the message of every profile key that names one."""
+    if tool in RENAMED_TARGETS:
+        return f"the target '{tool}' was renamed; write '{RENAMED_TARGETS[tool]}' instead"
+    return f"unknown tool '{tool}' (supported: {', '.join(ADAPTERS)})"
 
 
 def validate_profile(kit: Kit, report: Report) -> None:
@@ -1118,11 +1342,12 @@ def validate_profile(kit: Kit, report: Report) -> None:
         names.add(package.get("name"))
     for tool in prof.get("tools", {}).get("targets", []):
         if tool not in ADAPTERS:
-            report.error(f"profile [tools].targets: unknown tool '{tool}' (supported: {', '.join(ADAPTERS)})")
-    platform = prof.get("hosting", {}).get("platform")
-    if platform not in PLATFORMS:
-        report.error(f"profile hosting.platform: {json.dumps(platform)} is not one of "
-                     f"{', '.join(json.dumps(p) for p in PLATFORMS)}")
+            report.error(f"profile [tools].targets: {unknown_tool(tool)}")
+    for name, choices in PROFILE_CHOICES.items():
+        section, key = name.split(".")
+        value = prof.get(section, {}).get(key)
+        if value not in choices:
+            report.error(f"profile {name}: {json.dumps(value)} is not one of {', '.join(json.dumps(c) for c in choices)}")
     active = kit.active_agents(report)
     kit.active_skills(report)
     # A skill the project asks for by name, or writes itself, is not dropped silently.
@@ -1146,15 +1371,11 @@ def validate_profile(kit: Kit, report: Report) -> None:
                 report.error(f"profile [bindings.{agent}].commands: unknown command '{command}' (define it under [commands])")
             elif not prof["commands"][command]:
                 report.warn(f"profile [bindings.{agent}].commands: '{command}' is empty")
-        tools = binding.get("tools", {})
-        if not isinstance(tools, dict):
-            report.error(f"profile [bindings.{agent}].tools: must be a table of tool lists, such as tools.claude = [...]")
-            tools = {}
-        for tool, names in tools.items():
+        for tool, names in binding.get("tools", {}).items():
             where = f"profile [bindings.{agent}].tools.{tool}"
             if tool not in ADAPTERS:
-                report.error(f"{where}: unknown tool")
-            elif not isinstance(names, list) or not all(isinstance(n, str) and TOOL_NAME_RE.fullmatch(n) for n in names):
+                report.error(f"{where}: {unknown_tool(tool)}")
+            elif not all(TOOL_NAME_RE.fullmatch(n) for n in names):
                 report.error(f"{where}: must be a list of tool names made of letters, digits, and _ * . / -")
             elif tool not in READ_ONLY_TOOLS:
                 report.warn(f"{where}: has no effect, since agentkit writes no per-agent tool list for {tool}")
@@ -1169,7 +1390,7 @@ def validate_profile(kit: Kit, report: Report) -> None:
             report.error(f"profile: unknown stack '{stack}'")
     for tool, mapping in prof.get("models", {}).items():
         if tool not in ADAPTERS:
-            report.error(f"profile [models.{tool}]: unknown tool")
+            report.error(f"profile [models.{tool}]: {unknown_tool(tool)}")
         for tier in mapping:
             if tier not in kit.tiers:
                 report.error(f"profile [models.{tool}]: unknown tier '{tier}'")
@@ -1250,28 +1471,36 @@ def check_duplicates(kit: Kit, report: Report) -> None:
 
 def project_files(kit: Kit) -> list[str]:
     """Tracked and untracked, not ignored files of the project, as posix paths."""
-    listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=kit.project,
-                            capture_output=True, text=True, encoding="utf-8")
+    # -z: otherwise git quotes a path with a non-ASCII or special character and writes the character as an octal escape.
+    listed = subprocess.run(["git", "ls-files", "-z", "-co", "--exclude-standard"], cwd=kit.project, capture_output=True)
     if listed.returncode == 0:
-        return [line for line in listed.stdout.splitlines() if line]
-    roots = [kit.project / d for d in (".claude", ".codex", ".agents", ".cursor", ".github")]
+        return [name for name in listed.stdout.decode("utf-8", "surrogateescape").split("\0") if name]
+    # Without git, only the folders and root files that hold instructions: walking the whole project could take long.
+    surfaces = [p.removeprefix("**/") for p in INSTRUCTION_SURFACES]
+    roots = [kit.project / d for d in sorted({p.split("/")[0] for p in surfaces if "/" in p})]
     files = [rel(f, kit.project) for r in roots if r.exists() for f in r.rglob("*") if f.is_file()]
-    return files + [n for n in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules", ".windsurfrules")
-                    if (kit.project / n).exists()]
+    return files + [n for n in surfaces if "/" not in n and (kit.project / n).exists()]
 
 
 def unmanaged_instruction_files(kit: Kit, managed: set[str]) -> list[str]:
+    def composed(path: str) -> str:   # macOS may store a name in decomposed form; git then lists the composed one.
+        return unicodedata.normalize("NFC", path)
+
+    managed = {composed(path) for path in managed}
     patterns = [glob_re(p) for p in INSTRUCTION_SURFACES]
-    keep = [glob_re(p) for p in kit.profile.get("tools", {}).get("keep_unmanaged", [])]
+    keep = [glob_re(composed(p)) for p in kit.profile.get("tools", {}).get("keep_unmanaged", [])]
     worktrees = str(kit.profile.get("policy", {}).get("worktree_root", "")).strip("/")
     found = []
     for relpath in project_files(kit):
         if relpath.startswith(".ai/") or (worktrees and relpath.startswith(worktrees + "/")):
             continue
-        if relpath in managed or not any(p.match(relpath) for p in patterns) or any(k.match(relpath) for k in keep):
+        name = composed(relpath)
+        if name in managed or not any(p.match(name) for p in patterns) or any(k.match(name) for k in keep) \
+                or LEFTOVER_RE.search(name):
             continue
         path = kit.project / relpath
-        if not path.is_file():  # tracked but deleted in the working tree
+        # Tracked but deleted in the working tree, or a name this system cannot hold: Path.is_file() may raise for that.
+        if not os.path.isfile(path):
             continue
         try:
             if GEN_MARK in read_text(path):
@@ -1284,7 +1513,12 @@ def unmanaged_instruction_files(kit: Kit, managed: set[str]) -> list[str]:
 
 def report_unmanaged(kit: Kit, managed: set[str], report: Report) -> None:
     for relpath in unmanaged_instruction_files(kit, managed):
-        report.warn(f"unmanaged instruction file {relpath}: tools load it alongside the kit's files; adopt it per "
+        effect = "tools load it alongside the kit's files"
+        if relpath == "AGENTS.override.md":
+            effect = "Codex reads it instead of the kit's AGENTS.md"
+        elif relpath.endswith("/AGENTS.override.md"):
+            effect = "Codex loads it alongside the kit's files, and instead of an AGENTS.md in the same folder"
+        report.warn(f"unmanaged instruction file {relpath}: {effect}; adopt it per "
                     "«Adopt Existing Instructions» in installation.md, or list it in tools.keep_unmanaged")
 
 
@@ -1354,25 +1588,40 @@ def check_integrity(kit: Kit, report: Report) -> None:
     for relpath, digest in manifest.get("files", {}).items():
         path = KIT_ROOT / relpath
         if not path.exists():
-            report.error(f"kit file missing: {rel(path, kit.project)} (reinstall or update the kit)")
+            report.error(f"kit file missing: {rel(path, kit.project)} (restore it from git, or delete .ai/kit/ and "
+                         f"install version {manifest.get('version', kit.version)} again)")
         elif file_hash(path) != digest:
-            report.error(f"kit file edited locally: {rel(path, kit.project)} (kit files are read-only; "
-                         "propose the change upstream with kit-upstream-propose)")
+            report.error(f"kit file edited locally: {rel(path, kit.project)} (kit files are read-only; carry the "
+                         "change into .ai/project/ or propose it upstream with kit-upstream-propose, then restore the "
+                         "original from git)")
+    known = {"MANIFEST.json", *manifest.get("files", {})}
+    for path in sorted(p for p in KIT_ROOT.rglob("*") if p.is_file()):
+        relpath = rel(path, KIT_ROOT)
+        if relpath not in known and not LEFTOVER_RE.search(relpath):
+            report.error(f"kit file added locally: {rel(path, kit.project)} (kit files are read-only; move it into "
+                         ".ai/project/, and propose it upstream with kit-upstream-propose when every project needs it)")
 
 
 def check_drift(kit: Kit, renderer: Renderer, report: Report) -> None:
+    old = load_manifest(kit)
     for relpath, content in renderer.files.items():
         path = kit.project / relpath
         if not path.exists():
             report.error(f"generated file missing: {relpath} (run sync)")
             continue
+        if hand_written(kit, relpath, relpath in old, content):
+            report.error(f"hand-written file at a generated path: {relpath} (sync refuses to overwrite it; move its "
+                         "unique content into .ai/project/, delete it, and run sync)" + manifest_note(kit, relpath))
+            continue
         current = path.read_bytes() if isinstance(content, bytes) else read_text(path)
         if current != content:
             report.error(f"generated file out of date: {relpath} (run sync)")
-    old = load_manifest(kit)
     for relpath in old:
         if relpath not in renderer.files and (kit.project / relpath).exists():
-            report.error(f"stale generated file: {relpath} (run sync)")
+            if kept_when_stale(kit, relpath):
+                report.error(f"hand-written file still listed as generated: {relpath} (run sync; it keeps the file)")
+            else:
+                report.error(f"stale generated file: {relpath} (run sync)")
     for path, regions in renderer.regions.items():
         text = read_text(path)
         if apply_regions(text, regions) != text:
@@ -1397,6 +1646,22 @@ def overdue(kit: Kit, include_core: bool) -> list[tuple[dt.date, str, str]]:
         if tracked:
             rows.append((tracked[1], tracked[0], rel(doc.path, kit.project)))
     return sorted(rows)
+
+
+def radar_items(kit: Kit) -> tuple[list[tuple[dt.date, str, str]], list[str]]:
+    """The due date, interval, and name of each tech radar item, and a problem for each row that cannot be read.
+
+    Empty in an installed project: its radar is read-only, and scanning is the kit repository's work.
+    """
+    items, problems = [], []
+    for cells in parse_table(RADAR, "watchlist") if kit.kit_repo else []:
+        checked = parse_date(cells[-2]) if len(cells) > 2 else None
+        if checked and cells[-1].isdecimal():
+            items.append((checked + dt.timedelta(days=int(cells[-1])), f"{cells[-1]} days", f"tech radar: {cells[0]}"))
+        else:
+            problems.append(f"{rel(RADAR, kit.project)}: watchlist item '{cells[0]}' must end with the date of its last "
+                            "check in YYYY-MM-DD and a number of days")
+    return sorted(items), problems
 
 
 # --------------------------------------------------------------------------- excerpts and stamps
@@ -1565,19 +1830,106 @@ def cmd_stamp(kit: Kit, items: list[str], check: bool) -> int:
     return status
 
 
-def load_manifest(kit: Kit) -> list[str]:
+def load_manifest(kit: Kit, report: Report | None = None) -> list[str]:
+    """The paths the last sync generated; none before the first one. `validate` reports a manifest that cannot be read,
+    so that sync and check stop there instead of taking every file for one they never generated."""
     path = kit.generated / "manifest.json"
     if not path.exists():
         return []
     try:
-        return json.loads(read_text(path)).get("files", [])
-    except json.JSONDecodeError:
-        return []
+        files = json.loads(read_text(path))["files"]
+        if isinstance(files, list) and all(isinstance(relpath, str) for relpath in files):
+            return files
+        problem = "'files' is not a list of paths"
+    except (KeyError, TypeError):
+        problem = "it has no 'files' list"
+    except ValueError as exc:   # Not JSON, or not UTF-8
+        problem = str(exc)
+    if report:
+        report.error(f"{rel(path, kit.project)} cannot be read ({problem}), so sync cannot tell the files it generated from "
+                     "hand-written ones. After a merge conflict, delete the marker lines and keep the entries of both "
+                     "sides as valid JSON; otherwise restore the file from git, or delete it when git has no copy: sync "
+                     "then leaves the files it no longer generates for you to delete. Then run sync")
+    return []
+
+
+MARKED_SUFFIXES = (".md", ".toml", ".mdc", ".json")
+SKILL_ROOTS = (".claude/skills", ".agents/skills", ".github/skills")
+
+
+def carries_mark(relpath: str) -> bool:
+    """Whether the renderer writes GEN_MARK into this file: a skill's files other than SKILL.md are copied without it."""
+    path = Path(relpath)
+    in_skill = relpath.startswith(tuple(f"{root}/" for root in SKILL_ROOTS))
+    return path.suffix in MARKED_SUFFIXES and (path.name == "SKILL.md" or not in_skill)
+
+
+def hand_written(kit: Kit, relpath: str, managed: bool, content: str | bytes = b"") -> bool:
+    """Whether the file at a generated path was written by someone else, so sync must not overwrite or delete it.
+
+    A file that is rendered with the mark is hand-written when the mark is missing. One that is rendered without it is
+    hand-written when the last sync did not generate this path (`managed`) and it differs from `content`, which sync
+    would write there. An empty file holds nothing to protect."""
+    path = kit.project / relpath
+    if not path.is_file() or (managed and not carries_mark(relpath)):
+        return False
+    current = path.read_bytes()
+    if not current.strip():
+        return False
+    if carries_mark(relpath):
+        return GEN_MARK.encode() not in current
+    return plain(current) != plain(content if isinstance(content, bytes) else content.encode("utf-8"))
+
+
+def skill_md(relpath: str) -> str:
+    """The SKILL.md of the rendered skill this file is part of."""
+    return "/".join([*relpath.split("/")[:3], "SKILL.md"])
+
+
+def kept_when_stale(kit: Kit, relpath: str) -> bool:
+    """Whether sync leaves an existing file it no longer generates: hand-written, or part of a skill whose SKILL.md is."""
+    return hand_written(kit, relpath if carries_mark(relpath) else skill_md(relpath), managed=True)
+
+
+def manifest_note(kit: Kit, relpath: str) -> str:
+    """What to add when a file is called hand-written: without a manifest, a skill's file may be one sync wrote before."""
+    if (kit.generated / "manifest.json").exists() or carries_mark(relpath) or not (kit.project / skill_md(relpath)).is_file() \
+            or hand_written(kit, skill_md(relpath), managed=False):
+        return ""
+    return ("; .ai/generated/manifest.json is missing and sync wrote this skill's SKILL.md, so this file may be sync's own "
+            "too: then only delete it, or restore the manifest from git")
 
 
 # --------------------------------------------------------------------------- commands
 
+# Why each of these commands needs the project's own copy of the kit.
+OWN_KIT_REASONS = {
+    "sync": "sync writes links to the kit that runs it, which would break on other computers",
+    "update": "update replaces the kit that runs it, not the project's",
+}
+
+
+def kit_outside_project(kit: Kit, command: str) -> str | None:
+    """Why `command`, a key of OWN_KIT_REASONS, cannot run: the kit that runs it is not the project's own copy."""
+    if kit.kit_repo or kit.kit_rel == ".ai/kit":
+        return None
+    if (kit.project / ".ai" / "kit" / "tools" / "agentkit.py").is_file():
+        wanted = ("run the same command with the project's own kit instead, from the project root: "
+                  f"python .ai/kit/tools/agentkit.py {command}")
+        if command == "update":
+            wanted += f', with --from "{posix(KIT_ROOT)}" to install this kit, or with the --from and --ref you gave'
+    else:
+        wanted = ("that project has no kit in .ai/kit/; check the path given to --project, or install the kit there: "
+                  f'python "{posix(KIT_ROOT / "tools" / "agentkit.py")}" install "{posix(kit.project)}"')
+    return (f"this kit, {posix(KIT_ROOT)}, is not the one installed in {posix(kit.project)}, and "
+            f"{OWN_KIT_REASONS[command]}; {wanted}")
+
+
 def cmd_sync(kit: Kit) -> int:
+    problem = kit_outside_project(kit, "sync")
+    if problem:
+        print(f"error: {problem}")
+        return 1
     report = Report()
     validate(kit, report)
     if report.errors:
@@ -1585,16 +1937,11 @@ def cmd_sync(kit: Kit) -> int:
         return report.emit()
     renderer = Renderer(kit).render()
     old = set(load_manifest(kit))
-    blocked = []
-    for relpath in renderer.files:
-        path = kit.project / relpath
-        if path.exists() and relpath not in old and path.suffix in (".md", ".toml", ".mdc", ".json"):
-            if GEN_MARK not in read_text(path):
-                blocked.append(relpath)
+    blocked = [relpath for relpath, content in renderer.files.items() if hand_written(kit, relpath, relpath in old, content)]
     if blocked:
         for relpath in blocked:
             print(f"error: refusing to overwrite hand-written file {relpath}; move its unique content into "
-                  ".ai/project/ (see the kit-install skill), delete it, and run sync again")
+                  ".ai/project/ (see the kit-install skill), delete it, and run sync again" + manifest_note(kit, relpath))
         return 2
     written = 0
     for relpath, content in renderer.files.items():
@@ -1610,7 +1957,9 @@ def cmd_sync(kit: Kit) -> int:
     removed = 0
     for relpath in sorted(old - set(renderer.files)):
         path = kit.project / relpath
-        if path.exists():
+        if path.exists() and kept_when_stale(kit, relpath):
+            print(f"kept hand-written file {relpath}, which sync no longer generates")
+        elif path.exists():
             path.unlink()
             removed += 1
             parent = path.parent
@@ -1654,12 +2003,17 @@ def cmd_check(kit: Kit) -> int:
 
 def cmd_freshness(kit: Kit, show_all: bool, strict: bool, include_kit: bool) -> int:
     rows = overdue(kit, include_core=kit.kit_repo or include_kit)
-    late = [r for r in rows if r[0] < today()]
-    shown = rows if show_all else late
-    for due, vol, path in shown:
+    items, problems = radar_items(kit)
+    if problems:
+        raise SystemExit("agentkit: " + "\n".join(problems))
+    late = [r for r in [*rows, *items] if r[0] < today()]
+    for due, every, name in [*rows, *items] if show_all else late:
         status = "OVERDUE" if due < today() else "ok"
-        print(f"{status:8} due {due.isoformat()}  {vol:9} {path}")
-    print(f"{len(late)} overdue of {len(rows)} tracked file(s)")
+        print(f"{status:8} due {due.isoformat()}  {every:9} {name}")
+    late_items = sum(due < today() for due, _, _ in items)
+    print(f"{len(late) - late_items} overdue of {len(rows)} tracked file(s)")
+    if items:
+        print(f"{late_items} overdue of {len(items)} tech radar item(s)" + (" (run kit-trend-scan)" if late_items else ""))
     return 1 if strict and late else 0
 
 
@@ -1734,7 +2088,7 @@ def copy_payload(src_root: Path, dest: Path) -> dict[str, str]:
         src = src_root / item
         if not src.exists():
             continue
-        files = [src] if src.is_file() else sorted(p for p in src.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
+        files = [src] if src.is_file() else sorted(p for p in src.rglob("*") if p.is_file() and not LEFTOVER_RE.search(rel(p, src)))
         for path in files:
             relpath = rel(path, src_root)
             target = dest / relpath
@@ -2010,6 +2364,10 @@ def cmd_update(kit: Kit, source: str | None, ref: str | None) -> int:
     if kit.kit_repo:
         print("error: update runs in an installed project, not in the kit repository")
         return 1
+    problem = kit_outside_project(kit, "update")
+    if problem:
+        print(f"error: {problem}")
+        return 1
     source = source or kit.profile.get("evolution", {}).get("upstream", "")
     if not source:
         print("error: no source; pass --from <kit-repo-url-or-path> or set evolution.upstream in the profile")
@@ -2018,7 +2376,7 @@ def cmd_update(kit: Kit, source: str | None, ref: str | None) -> int:
     check_integrity(kit, report)
     if report.errors:
         report.emit()
-        print("update aborted: restore or upstream the local kit edits first")
+        print("update aborted: undo the local changes to the kit first, as each error says")
         return 1
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(source)
@@ -2064,6 +2422,7 @@ def cmd_update(kit: Kit, source: str | None, ref: str | None) -> int:
         print("\nChangelog since your version, oldest version first "
               "(apply every Migration note in this order):\n")
         print(notes)
+    sys.stdout.flush()   # Otherwise the output of sync comes first when stdout is a pipe.
     result = subprocess.run([sys.executable, str(KIT_ROOT / "tools" / "agentkit.py"), "sync"], cwd=kit.project)
     return result.returncode
 
@@ -2087,14 +2446,16 @@ def project_commands() -> list[str]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agentkit", description=__doc__.split("\n")[0])
-    parser.add_argument("--project", help="project root (default: inferred from the kit location)")
+    parser.add_argument("--project", help="project root (default: inferred from the kit location); sync and update "
+                                          "take only the project this kit is installed in")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("sync", help="render every generated file from the kit and the project overlay")
     sub.add_parser("check", help="validate sources, links, budgets, drift, and kit integrity")
     sub.add_parser("capacity", help="report CPU and memory and the recommended number of concurrent units")
-    fresh = sub.add_parser("freshness", help="list files due or overdue for review")
-    fresh.add_argument("--all", action="store_true", help="show every tracked file, not only overdue ones")
-    fresh.add_argument("--strict", action="store_true", help="exit 1 when any file is overdue")
+    fresh = sub.add_parser("freshness", help="list files overdue for review and, in the kit repository, tech radar "
+                                               "items overdue for a scan")
+    fresh.add_argument("--all", action="store_true", help="show everything tracked, not only what is overdue")
+    fresh.add_argument("--strict", action="store_true", help="exit 1 when anything is overdue")
     fresh.add_argument("--kit", action="store_true", help="include kit files in an installed project")
     exc = sub.add_parser("excerpt", help="print sections or line ranges of files from the current checkout, "
                                          "each with its stamp and review state, for a handoff packet; a part over "

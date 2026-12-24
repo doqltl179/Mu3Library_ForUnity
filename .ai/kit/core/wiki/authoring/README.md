@@ -16,3 +16,11 @@ Open this section before adding or changing any agent-facing file in `core/` or 
 | [skill-spec.md](skill-spec.md) | Skill schema and categories, the boundary between a skill, an agent, and a wiki page, and how a skill references policy |
 | [stack-spec.md](stack-spec.md) | Stack pack schema and kinds: how language, framework, and infrastructure knowledge is written, bound to paths, and kept current |
 <!-- agentkit:end index -->
+
+## Frontmatter Form
+
+`agentkit.py` reads only a part of YAML in the files of the four types:
+
+- One `key: value` per line, starting at the left margin, with a space after the colon and no quotes around the key. Put the value in double quotes when it holds special characters. No key appears twice.
+- A list is `[a, b]` on one line, or `- item` lines below `key:`.
+- `sync` and `check` stop on a block scalar (`|` or `>`), a value that runs over several lines, and nested keys.

@@ -5,8 +5,8 @@ kind: infra
 applies_to: ["**/Dockerfile*", "**/*.dockerfile", "**/.dockerignore", "**/compose*.y*ml", "**/docker-compose*.y*ml", "**/docker-bake.hcl"]
 related: [kubernetes, github-actions, shell]
 volatility: volatile
-reviewed: 2026-10-09
-sources: ["https://docs.docker.com/build/building/best-practices/", "https://docs.docker.com/reference/dockerfile/", "https://docs.docker.com/build/building/secrets/", "https://docs.docker.com/build/checks/", "https://docs.docker.com/reference/compose-file/", "https://docs.docker.com/engine/release-notes/"]
+reviewed: 2026-12-23
+sources: ["https://docs.docker.com/build/building/best-practices/", "https://docs.docker.com/reference/dockerfile/", "https://docs.docker.com/build/building/secrets/", "https://docs.docker.com/build/checks/", "https://docs.docker.com/reference/compose-file/", "https://docs.docker.com/reference/compose-file/version-and-name/", "https://docs.docker.com/compose/intro/history/", "https://docs.docker.com/engine/release-notes/23.0/"]
 ---
 
 # Docker
@@ -52,7 +52,7 @@ sources: ["https://docs.docker.com/build/building/best-practices/", "https://doc
 - Kubernetes ignores Dockerfile `HEALTHCHECK`; define probes in the manifests.
 
 ## Version Notes
-- Compose's top-level `version:` element is obsolete; omit it (as of 2026-10, per Compose file reference).
-- Use `docker compose` (Compose V2); standalone `docker-compose` V1 is end of life (as of 2026-10, per Docker docs).
-- BuildKit is the default builder from Docker Engine 23.0 (as of 2026-10, per Docker Engine release notes).
-- Build checks (`docker build --check`) need Buildx 0.15.0 or later and Dockerfile frontend 1.8 or later (as of 2026-10, per Docker build checks docs).
+- Compose's top-level `version:` element is obsolete; omit it (as of 2026-12, per Compose file reference).
+- Use `docker compose`: Compose v2 and v5 are the supported versions, and v5 continues v2 with the same commands and files (there is no v3 or v4 of the tool). Standalone `docker-compose` V1 is end of life (as of 2026-12, per the Compose history page).
+- BuildKit is the default builder on Linux from Docker Engine 23.0 (as of 2026-12, per Docker Engine release notes).
+- Build checks (`docker build --check`) need Buildx 0.15.0 or later and Dockerfile frontend 1.8 or later (as of 2026-12, per Docker build checks docs).

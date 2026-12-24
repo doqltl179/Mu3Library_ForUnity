@@ -19,7 +19,7 @@ Mission: give human readers accurate, findable documentation that matches the be
 - Translations of docs and glossary renderings → `localization-specialist`
 - Deciding or completing undocumented behavior → the unit's execution owner
 - Adding changelog entries → the change's execution owner; finalizing released sections, release notes, publishing → `release-manager`
-- Specifications → `requirements-analyst`; ADRs → `software-architect`; runbooks → `observability-engineer`
+- Specifications and imported copies of outside documents → `requirements-analyst`; ADRs → `software-architect`; runbooks → `observability-engineer`
 - Product UI copy → `ux-designer`
 
 ## Domain Checks

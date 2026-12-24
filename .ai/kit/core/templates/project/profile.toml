@@ -14,21 +14,21 @@ guardrails = []                 # One-line project rules every agent follows on 
                                 # "Replaces «When To Plan» in planning.md: a plan file starts at five steps instead of three".
 
 [tools]
-# AI tools to render adapter files for: "claude", "codex", "copilot", "cursor", "gemini".
+# AI tools to render adapter files for: "claude", "codex", "copilot", "grok", "gemini", "antigravity".
 # What each one generates is listed in core/wiki/integration/tool-adapters.md.
 targets = ["claude", "codex", "copilot"]
 keep_unmanaged = []             # Glob patterns of instruction files outside the kit kept on purpose; `check` stops reporting them.
 
 [policy]
-integration_branch = "main"     # Development branch: every work unit starts from it and its pull request targets it.
-release_branch = "main"         # Release branch: when it differs from integration_branch, changes arrive only through a promotion from it (release.md «Promotion»).
+integration_branch = "main"     # Development branch: every work unit except an urgent fix starts from it (a stacked unit from another unit's branch) and its pull request targets it.
+release_branch = "main"         # Release branch: when it differs from integration_branch, changes arrive only through a promotion from it or an urgent fix (release.md «Promotion», «Urgent Fixes»).
                                 # The same branch for both is trunk-based flow; a separate integration branch (for example "develop") adds promotion.
 protected_branches = ["main"]   # Never commit directly; changes arrive only through merged pull requests, or with hosting.platform "none"
                                 # through an approved merge (request-lifecycle.md «Scaling The Order»).
 issue_first = false             # true: every work unit starts from an issue on the hosting platform (ignored when hosting.platform is "none").
 worktrees = false               # true: every work unit runs in its own Git worktree cut from integration_branch. false: only a unit that runs alone works in the main checkout.
 worktree_root = ".worktrees"    # Directory holding the worktrees, relative to the project root; kept out of Git by .gitignore.
-work_root = ""                  # Root of the folders units make outside their checkout, as <work_root>/<project.name>/<unit> (git-workflow.md «Work Folders»):
+work_root = ""                  # Root of the folders units make outside their checkout, as <work_root>/<project.name>/<unit> (work-folders.md «Location»):
                                 # an absolute path, or one starting with "~" for the user's home, that every machine running the agents can use,
                                 # or "env:NAME" when the root differs per machine: each machine sets the environment variable NAME to an absolute or "~" path on that machine.
                                 # Empty, or NAME unset or empty: ask the user before making one.
@@ -76,7 +76,8 @@ glossary = ""                   # Project terms file: canonical term, meaning, s
                                 # for example at ".ai/project/wiki/glossary.md".
 
 [release]
-tag_pattern = "v{version}"      # Tag of a release that covers the whole repository.
+tag_pattern = "v{version}"      # Tag of a release that covers the whole repository. Match the tags the project already has:
+                                # "{version}" when they look like 1.4.0.
 
 # [[release.packages]]
 # One entry per separately versioned package, when a repository releases several (see release.md «Release Scope»).
@@ -92,7 +93,8 @@ enabled = ["@governance", "@quality", "@documentation", "@release"]
 disabled = []
 
 [skills]
-# Active core skills. Tokens: "*" (all), "@<category>", or "<skill-name>".
+# Active core skills. Tokens: "*" (all), "@<category>", or "<skill-name>". The first two leave out opt-in skills, which
+# are active only when named here («Profile» in the kit's core/wiki/integration/project-overlay.md).
 # Project-local skills in .ai/project/skills/ are always active.
 enabled = ["*"]
 disabled = []
@@ -112,9 +114,9 @@ active = []
 # stacks = ["typescript", "react"]
 # commands = ["test_web"]      # Named commands under [commands] this role runs to verify its paths.
 # notes = "Design system components live in packages/ui."
-# tools.claude = ["mcp__unity__*"]   # Tools, such as an MCP server's, added to the allowed-tool list of a read-only
-# tools.copilot = ["unity/*"]        # role's file, never an edit or dispatch tool; Claude orchestrator files have no
-#                                    # list («Mappings» in tool-adapters.md).
+# tools.claude = ["mcp__unity__*"]        # Tools, such as an MCP server's, added to the allowed-tool list of a read-only
+# tools.copilot = ["unity/*"]             # role's file, never an edit or dispatch tool; Claude orchestrator files have no
+# tools.antigravity = ["call_mcp_tool"]   # list («Mappings» in tool-adapters.md).
 
 # [models.<tool>]
 # Map agent tiers (deep, standard, light) to concrete models for one tool. Unset tiers use the tool default.

@@ -15,7 +15,7 @@ reviewed: 2026-10-09
 ## Do Not Use When
 - Replacing one library with a different one → `code-migration`.
 - Updating the kit itself → `kit-update`.
-- CI broke after someone else's upgrade → `ci-failure-triage`.
+- CI broke after someone else's upgrade → `ci-failure-triage`, which uses steps 2 and 6 to 8 here for the fix.
 
 ## Inputs
 - The dependency, its current version (from the lockfile), and the target version.

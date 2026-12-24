@@ -45,17 +45,27 @@ A change that goes through the gates gets each gate whose row matches:
 | Is review-ready code, configuration, or docs | `code-reviewer` |
 | Touches a trust boundary: authentication, authorization, input parsing, secrets, cryptography, dependencies, data exposure | `security-reviewer` in addition |
 | Changes user-facing UI | `accessibility-reviewer` in addition |
-| Changes roles, routing, structure, or invariants of the kit's core, in the kit repository | `role-governor` in addition |
+| Is a structural change to the kit's core, in the kit repository | `role-governor` in addition |
+
+A structural change to the kit's core is one that:
+
+- adds, removes, splits, or merges an agent, skill, stack pack, or wiki section (a folder under `core/wiki/`),
+- adds, removes, or redefines a department, plane, layer, or asset type,
+- gives an agent or skill a task or an artifact, takes one away, or moves one between them, for example through `Owns`, `Does Not Own`, a description, or an arrow in «Do Not Use When»,
+- changes how an owner is selected, in [routing.md](../operating-model/routing.md),
+- adds, changes, or removes an invariant («Rule Types» in [ssot.md](../principles/ssot.md)).
+
+An edit that leaves who does what as it is, such as a step, a fact, or a version in an existing skill or pack, is not one. A verdict that `role-governor` gave on the proposal covers this gate once `code-reviewer` confirms that the change stays within the scope the verdict approved.
 
 When a matching gate is skipped, the report names the gate and why: the `policy.review_gate` value, and for a trivial change which kind it is.
 
 ## Review Protocol
 
-1. Review exact commit IDs or an exact diff, never a moving branch.
+1. Review exact commit IDs or an exact diff, never a moving branch. Read and run a pull request from someone else's fork only per «Code From Someone Else's Fork» in [integrity.md](../principles/integrity.md). A check the user approved for it runs in a detached worktree of its own, made from the main checkout with `git worktree add --detach <worktree_root>/pr-<number>-review-<lens> <approved commit>`; `<lens>` is `code`, `security`, or `accessibility`, so that parallel reviews do not share one. Afterward, run `commands.worktree_teardown` in it if you ran `commands.worktree_setup` there, delete the folder per «Deletion» in [work-folders.md](work-folders.md), then run `git worktree prune`; do not use `git worktree remove`. Why: a check can leave a junction there, and Git on Windows can delete the files it points to (step 6 of `git-worktree-cleanup`).
 2. Read the intent first (issue, plan, pull request body), then the diff.
 3. Re-run the cheapest check that would expose the riskiest claim.
 4. Judge against the change's intent and the owning rules; preferences never block.
-5. The reviewer does not fix findings. The author fixes them and the reviewer re-reviews the new commits.
+5. The reviewer does not fix findings. The author fixes them in new commits, never by amending or rebasing the reviewed ones, and the reviewer re-reviews the new commits. Why: a disposition names commit IDs, and a rewritten commit gets a new one.
 
 ## Severity
 

@@ -1,6 +1,6 @@
 {
   "_generated": "agentkit:generated; do not edit",
-  "kit_version": "1.4.2",
+  "kit_version": "2.0.0",
   "files": [
     ".agents/skills/adr-write/SKILL.md",
     ".agents/skills/asmdef-triage/SKILL.md",
@@ -14,6 +14,8 @@
     ".agents/skills/decision-interview/SKILL.md",
     ".agents/skills/dependency-upgrade/SKILL.md",
     ".agents/skills/development-idea-bank/SKILL.md",
+    ".agents/skills/document-change-analyze/SKILL.md",
+    ".agents/skills/document-import/SKILL.md",
     ".agents/skills/git-branch-start/SKILL.md",
     ".agents/skills/git-commit/SKILL.md",
     ".agents/skills/git-conflict-resolve/SKILL.md",
@@ -76,6 +78,8 @@
     ".claude/skills/decision-interview/SKILL.md",
     ".claude/skills/dependency-upgrade/SKILL.md",
     ".claude/skills/development-idea-bank/SKILL.md",
+    ".claude/skills/document-change-analyze/SKILL.md",
+    ".claude/skills/document-import/SKILL.md",
     ".claude/skills/git-branch-start/SKILL.md",
     ".claude/skills/git-commit/SKILL.md",
     ".claude/skills/git-conflict-resolve/SKILL.md",

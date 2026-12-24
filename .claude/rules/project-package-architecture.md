@@ -1,6 +1,7 @@
 ---
 paths:
   - "packages/**"
+excludeAgent: "cloud-agent"
 ---
 <!-- agentkit:generated from .ai/project/wiki/rules/package-architecture.md. Do not edit: change the source, then run `python .ai/kit/tools/agentkit.py sync`. Paths are relative to the project root. -->
 
