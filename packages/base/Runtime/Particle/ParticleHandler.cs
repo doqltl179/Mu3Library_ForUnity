@@ -14,6 +14,7 @@ namespace Mu3Library.Particle
 
         private bool _completionPending;
         private bool _suppressCompletion;
+        private bool _isEndingAfterStop;
 
         public ParticleSystem ParticleSystem => _particleSystem;
         public bool IsPlaying => _particleSystem.isPlaying;
@@ -49,8 +50,14 @@ namespace Mu3Library.Particle
         {
             bool isAlive = _particleSystem.IsAlive(true);
 
+            // While particles that a stop left are alive, only a new playback emits.
+            if (_isEndingAfterStop && (!_particleSystem.isPlaying || _particleSystem.isEmitting))
+            {
+                _isEndingAfterStop = false;
+            }
+
             // Direct ParticleSystem.Play() calls are also treated as a new playback cycle.
-            if (_suppressCompletion && _particleSystem.isPlaying)
+            if (_suppressCompletion && !_isEndingAfterStop && _particleSystem.isPlaying)
             {
                 _suppressCompletion = false;
             }
@@ -114,6 +121,8 @@ namespace Mu3Library.Particle
                 : ParticleSystemStopBehavior.StopEmitting;
 
             _particleSystem.Stop(true, stopBehavior);
+            // The particles that a stop leaves keep isPlaying true until the last of them ends.
+            _isEndingAfterStop = _particleSystem.isPlaying;
             OnStopped?.Invoke();
         }
 
