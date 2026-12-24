@@ -1333,6 +1333,14 @@ namespace Mu3Library.UI.MVP
             return presenter;
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSortingLayers()
+        {
+            // Without a domain reload a layer added since the last play session would stay unknown.
+            m_sortingLayers = null;
+            m_sortingLayerOrderMap.Clear();
+        }
+
         private static int GetSortingLayerOrder(string layerName)
         {
             if (_sortingLayerOrderMap.TryGetValue(layerName, out int order))
