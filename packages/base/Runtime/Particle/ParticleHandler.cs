@@ -50,7 +50,7 @@ namespace Mu3Library.Particle
         {
             bool isAlive = _particleSystem.IsAlive(true);
 
-            // While particles that a stop left are alive, only a new playback emits.
+            // While the system's own particles that a stop left are alive, only a new playback emits.
             if (_isEndingAfterStop && (!_particleSystem.isPlaying || _particleSystem.isEmitting))
             {
                 _isEndingAfterStop = false;
@@ -121,7 +121,8 @@ namespace Mu3Library.Particle
                 : ParticleSystemStopBehavior.StopEmitting;
 
             _particleSystem.Stop(true, stopBehavior);
-            // The particles that a stop leaves keep isPlaying true until the last of them ends.
+            // The system's own particles that a stop leaves keep isPlaying true until the last of
+            // them ends. Those of its children do not.
             _isEndingAfterStop = _particleSystem.isPlaying;
             OnStopped?.Invoke();
         }
