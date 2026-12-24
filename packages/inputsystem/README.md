@@ -85,7 +85,7 @@ Create the drawer with **Assets > Create > Mu3Library > Editor Window > Window D
 InputAction jump = input.GetInputAction(PlayerActions.Gameplay.Jump.Id);
 ```
 
-A map or an action whose name is already taken where its class goes, by the class around it, by `Name` or `Id`, or by one before it, gets a number: the action `Move` of the map `Move` is `Move.Move_2`. Its `Name` constant keeps the original name.
+A map or an action whose name is already taken where its class goes, by the class around it, by `Name` or `Id`, or by one before it, gets a number: the action `Move` of the map `Move` is `Move.Move_2`. One named like a C# keyword gets an underscore in front, such as `_lock`. The `Name` constant keeps the original name.
 
 ## Documentation
 

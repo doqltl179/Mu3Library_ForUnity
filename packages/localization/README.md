@@ -92,6 +92,8 @@ Create the drawer with **Assets > Create > Mu3Library > Editor Window > Window D
 string title = localization.GetString(LocalizationKeys.UI.Title);
 ```
 
+A table or an entry whose name is already taken in its class, such as by the name of the class itself, gets a number: with the class name `GameText`, the table `GameText` is `GameText.GameText2`.
+
 A define symbol wraps every generated script in `#if` on that symbol, so the scripts compile only where it is defined.
 
 ### Localization Character Collector

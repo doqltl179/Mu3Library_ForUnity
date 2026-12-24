@@ -9,7 +9,8 @@ using UnityEngine.InputSystem;
 namespace Mu3Library.Tests
 {
     /// <summary>
-    /// A class may hold each name once, and none of its members may repeat the name of the class.
+    /// A class may hold each name once, none of its members may repeat the name of the class, and none may be
+    /// <br/> named like a C# keyword.
     /// </summary>
     public class InputSystemDataExporterDrawerTests
     {
@@ -56,6 +57,14 @@ namespace Mu3Library.Tests
             CollectionAssert.AreEqual(
                 new[] { "Controls", "Name", "Id", "UI", "Name", "Id", "Tab_Left", "Name", "Id", "Tab_Left_2", "Name", "Id" },
                 Export("Controls", ("UI", new[] { "Tab Left", "Tab-Left" })));
+        }
+
+        [Test]
+        public void Script_MapsAndActionsNamedLikeKeywords_GetAnUnderscore()
+        {
+            CollectionAssert.AreEqual(
+                new[] { "Controls", "Name", "Id", "_lock", "Name", "Id", "_throw", "Name", "Id", "_switch", "Name", "Id" },
+                Export("Controls", ("lock", new[] { "throw", "switch" })));
         }
 
         private static string[] Export(string className, params (string Name, string[] Actions)[] maps)
