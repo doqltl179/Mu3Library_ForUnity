@@ -49,7 +49,7 @@ mu3-unity compile
 `mu3-unity compile --editor-version <version>` and `mu3-unity test --editor-version <version>` run with another installed Editor, such as the packages' lowest supported one, in a project of its own retargeted to it; see [../README.md](../README.md#lowest-supported-editor).
 
 - `full`, the Built-In render pipeline with every optional SDK, is the default development context for this repository.
-- URP is an additional context layered on top of the Base package and should not replace the Built-In baseline for shared maintenance.
+- `urp`, the Universal Render Pipeline with the Base and URP packages, is an additional context and should not replace the Built-In baseline for shared maintenance.
 - Shared Base files can still have more than one valid project context because all four configs include Base with different define sets, `minimal` without any optional SDK.
 
 ## Environment Bootstrap
