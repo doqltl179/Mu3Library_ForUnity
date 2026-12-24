@@ -96,9 +96,10 @@ namespace Mu3Library.Notifications
             }
 
             NotificationsPermissionRequest request = NotificationCenter.RequestPermission();
-            if (request.Status != NotificationsPermissionStatus.RequestPending)
+            NotificationsPermissionStatus status = ReadStatus(request);
+            if (status != NotificationsPermissionStatus.RequestPending)
             {
-                callback?.Invoke(request.Status);
+                callback?.Invoke(status);
                 return;
             }
 
@@ -114,7 +115,7 @@ namespace Mu3Library.Notifications
         {
             try
             {
-                while (!_isDisposed && request.Status == NotificationsPermissionStatus.RequestPending)
+                while (!_isDisposed && ReadStatus(request) == NotificationsPermissionStatus.RequestPending)
                 {
                     await System.Threading.Tasks.Task.Yield();
                 }
@@ -124,12 +125,29 @@ namespace Mu3Library.Notifications
                     return;
                 }
 
-                callback?.Invoke(request.Status);
+                callback?.Invoke(ReadStatus(request));
             }
             catch (Exception exception)
             {
                 Debug.LogException(exception);
             }
+        }
+
+        /// <summary>
+        /// The status of a request. In the editor nobody can answer one: on the Android target the package
+        /// denies it at once, and on any other target it stays pending for good, so that counts as denied too.
+        /// </summary>
+        private static NotificationsPermissionStatus ReadStatus(NotificationsPermissionRequest request)
+        {
+            NotificationsPermissionStatus status = request.Status;
+#if UNITY_EDITOR
+            if (status == NotificationsPermissionStatus.RequestPending)
+            {
+                return NotificationsPermissionStatus.Denied;
+            }
+#endif
+
+            return status;
         }
         #endregion
 
@@ -230,7 +248,7 @@ namespace Mu3Library.Notifications
             }
 
             QueryLastRespondedNotificationOp operation = NotificationCenter.QueryLastRespondedNotification();
-            if (operation.State != QueryLastRespondedNotificationState.Pending)
+            if (!operation.keepWaiting)
             {
                 callback?.Invoke(ResolveQuery(operation));
                 return;
@@ -241,13 +259,14 @@ namespace Mu3Library.Notifications
 
         /// <summary>
         /// Follows one last-responded query until the platform delivered its answer, on the
-        /// same scoped pattern as <see cref="WatchPermissionRequest"/>.
+        /// same scoped pattern as <see cref="WatchPermissionRequest"/>. Reading <c>keepWaiting</c>
+        /// is what makes the query look for the answer; <c>State</c> alone stays pending.
         /// </summary>
         private async void WatchQuery(QueryLastRespondedNotificationOp operation, Action<Notification?> callback)
         {
             try
             {
-                while (!_isDisposed && operation.State == QueryLastRespondedNotificationState.Pending)
+                while (!_isDisposed && operation.keepWaiting)
                 {
                     await System.Threading.Tasks.Task.Yield();
                 }

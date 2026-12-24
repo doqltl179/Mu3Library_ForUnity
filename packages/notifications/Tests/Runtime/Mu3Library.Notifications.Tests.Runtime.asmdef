@@ -1,0 +1,34 @@
+{
+    "name": "Mu3Library.Notifications.Tests.Runtime",
+    "rootNamespace": "Mu3Library.Tests",
+    "references": [
+        "Mu3Library.Notifications",
+        "UniTask",
+        "Unity.Notifications.Unified",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Android",
+        "Editor",
+        "iOS"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.cysharp.unitask",
+            "expression": "",
+            "define": "MU3LIBRARY_UNITASK_SUPPORT"
+        }
+    ],
+    "noEngineReferences": false
+}

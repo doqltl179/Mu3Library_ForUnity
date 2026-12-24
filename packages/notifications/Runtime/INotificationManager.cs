@@ -7,7 +7,8 @@ namespace Mu3Library.Notifications
     /// Local notifications on Android and iOS, wrapped over the Mobile Notifications package's
     /// unified <see cref="NotificationCenter"/>. The manager must be initialized before anything
     /// else; every call before that reports and answers a safe default. In the editor the
-    /// underlying package delivers nothing, so calls are harmless no-ops there.
+    /// underlying package delivers nothing, so calls are harmless no-ops there: a permission
+    /// request is denied at once, and no notification opened the app.
     /// </summary>
     public partial interface INotificationManager
     {

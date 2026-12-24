@@ -14,14 +14,14 @@ namespace Mu3Library.Notifications
             }
 
             NotificationsPermissionRequest request = NotificationCenter.RequestPermission();
-            if (request.Status == NotificationsPermissionStatus.RequestPending)
+            if (ReadStatus(request) == NotificationsPermissionStatus.RequestPending)
             {
                 // A disposed manager stops waiting and answers with whatever the request
                 // reports at that moment, mirroring how the callback path goes quiet.
-                await UniTask.WaitUntil(() => _isDisposed || request.Status != NotificationsPermissionStatus.RequestPending);
+                await UniTask.WaitUntil(() => _isDisposed || ReadStatus(request) != NotificationsPermissionStatus.RequestPending);
             }
 
-            return request.Status;
+            return ReadStatus(request);
         }
 
         public async UniTask<Notification?> GetLastRespondedNotificationAsync()
@@ -32,9 +32,10 @@ namespace Mu3Library.Notifications
             }
 
             QueryLastRespondedNotificationOp operation = NotificationCenter.QueryLastRespondedNotification();
-            if (operation.State == QueryLastRespondedNotificationState.Pending)
+            if (operation.keepWaiting)
             {
-                await UniTask.WaitUntil(() => _isDisposed || operation.State != QueryLastRespondedNotificationState.Pending);
+                // keepWaiting, not State, for the reason WatchQuery gives.
+                await UniTask.WaitUntil(() => _isDisposed || !operation.keepWaiting);
             }
 
             if (_isDisposed)
