@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace Mu3Library.IS
 {
@@ -123,6 +124,7 @@ namespace Mu3Library.IS
             action.Disable();
 
             InputActionRebindingExtensions.RebindingOperation rebind = null;
+            Action<InputEventPtr, InputDevice> cancelListener = null;
             try
             {
                 rebind = action.PerformInteractiveRebinding(bindingIndex);
@@ -151,6 +153,7 @@ namespace Mu3Library.IS
                     }
                 }
 
+                int cancelControlCount = 0;
                 if (cancellingThroughControls != null)
                 {
                     foreach (var control in cancellingThroughControls)
@@ -158,6 +161,7 @@ namespace Mu3Library.IS
                         if (control != null)
                         {
                             rebind = rebind.WithCancelingThrough(control);
+                            cancelControlCount++;
                         }
                     }
                 }
@@ -165,6 +169,7 @@ namespace Mu3Library.IS
                 rebind = rebind
                     .OnComplete(op =>
                     {
+                        RemoveEventListener(cancelListener);
                         op.Dispose();
                         RestoreEnabledState(action, wasEnabled);
                         onComplete?.Invoke();
@@ -173,6 +178,7 @@ namespace Mu3Library.IS
                     })
                     .OnCancel(op =>
                     {
+                        RemoveEventListener(cancelListener);
                         op.Dispose();
                         RestoreEnabledState(action, wasEnabled);
                         onCancel?.Invoke();
@@ -180,6 +186,14 @@ namespace Mu3Library.IS
                         onFinally?.Invoke();
                     })
                     .Start();
+
+                if (cancelControlCount > 1)
+                {
+                    // The Input System cancels through the last control only. This listens after the
+                    // rebind, which collects a control from an event and binds it in a later update.
+                    cancelListener = CreateCancelListener(rebind, cancellingThroughControls);
+                    InputSystem.onEvent += cancelListener;
+                }
             }
             catch (Exception exception)
             {
@@ -194,6 +208,36 @@ namespace Mu3Library.IS
             OnRebindStarted?.Invoke(action, bindingIndex);
 
             return rebind;
+        }
+
+        private static Action<InputEventPtr, InputDevice> CreateCancelListener(InputActionRebindingExtensions.RebindingOperation rebind, InputControl[] controls)
+        {
+            return (eventPtr, device) =>
+            {
+                if (!eventPtr.IsA<StateEvent>() && !eventPtr.IsA<DeltaStateEvent>())
+                {
+                    return;
+                }
+
+                foreach (InputControl control in controls)
+                {
+                    if (control != null && control.device == device && control.HasValueChangeInEvent(eventPtr))
+                    {
+                        // Like the Input System's own cancel control, this one triggers no action.
+                        eventPtr.handled = true;
+                        rebind.Cancel();
+                        return;
+                    }
+                }
+            };
+        }
+
+        private static void RemoveEventListener(Action<InputEventPtr, InputDevice> listener)
+        {
+            if (listener != null)
+            {
+                InputSystem.onEvent -= listener;
+            }
         }
 
         private static void RestoreEnabledState(InputAction action, bool wasEnabled)
