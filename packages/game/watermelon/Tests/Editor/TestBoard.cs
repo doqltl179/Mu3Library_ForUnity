@@ -43,6 +43,16 @@ namespace Mu3Library.Game.WatermelonGame.Tests
             }
 
             /// <summary>
+            /// The seconds the next item is kept back after a drop. Time does not move inside one edit mode
+            /// <br/> test, so any value above zero keeps it back until the value is zero again.
+            /// </summary>
+            public float DropInterval
+            {
+                get => _dropInterval;
+                set => _dropInterval = value;
+            }
+
+            /// <summary>
             /// Runs one frame of the board.
             /// </summary>
             public void Tick() => Update();
