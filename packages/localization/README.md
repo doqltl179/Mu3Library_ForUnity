@@ -15,7 +15,9 @@ Up to Base 0.28.0, `LocalizationManager`, the `Mu3Library.Localization.Data` typ
 
 ## Usage
 
-Initialize the manager once; the callback, or the result callback, runs when the Localization package has initialized, and at once when it already has. A string or an asset is read from a table by its key.
+Initialize the manager once. The callback of `Initialize` runs once the initialization is over, whether it succeeded or failed, and at once when it has already succeeded. Read `IsInitialized` in it before reading a string or an asset, or call `InitializeWithResult`, as below, whose callback receives the result and the error message. `OnInitialized` also comes after a failure, and with UniTask installed an awaited `InitializeAsync` does not throw for one, so read `IsInitialized` there too.
+
+A string or an asset is read from a table by its key.
 
 ```csharp
 using Mu3Library.Localization;

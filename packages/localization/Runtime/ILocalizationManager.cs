@@ -12,7 +12,17 @@ namespace Mu3Library.Localization
         public string InitializeError { get; }
         public Locale CurrentLocale { get; }
 
+        /// <summary>
+        /// Initializes the Localization package. The callback runs once the initialization is over,
+        /// whether it succeeded or failed, and at once when it has already succeeded, so read
+        /// <see cref="IsInitialized"/> in it before reading a string or an asset, or call
+        /// <see cref="InitializeWithResult"/>.
+        /// </summary>
         public void Initialize(Action callback = null);
+        /// <summary>
+        /// Initializes as <see cref="Initialize"/> does, and hands the callback whether the initialization
+        /// succeeded and, when it failed, the error message.
+        /// </summary>
         public void InitializeWithResult(Action<bool, string> callback);
 
         public string GetString(string tableName, string key);
