@@ -50,7 +50,7 @@ namespace Mu3Library.URP.Cam
             {
                 rootCamData.cameraStack.Add(stackCam);
             }
-            else if (stackIndex < rootCamData.cameraStack.Count)
+            else if (stackIndex <= rootCamData.cameraStack.Count)
             {
                 rootCamData.cameraStack.Insert(stackIndex, stackCam);
             }
