@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace Mu3Library.IS
 {
@@ -151,6 +152,7 @@ namespace Mu3Library.IS
                     }
                 }
 
+                int cancelControlCount = 0;
                 if (cancellingThroughControls != null)
                 {
                     foreach (var control in cancellingThroughControls)
@@ -158,6 +160,7 @@ namespace Mu3Library.IS
                         if (control != null)
                         {
                             rebind = rebind.WithCancelingThrough(control);
+                            cancelControlCount++;
                         }
                     }
                 }
@@ -180,6 +183,12 @@ namespace Mu3Library.IS
                         onFinally?.Invoke();
                     })
                     .Start();
+
+                if (cancelControlCount > 1)
+                {
+                    // The Input System cancels through the last control only.
+                    CancelThroughEach(rebind, cancellingThroughControls);
+                }
             }
             catch (Exception exception)
             {
@@ -194,6 +203,47 @@ namespace Mu3Library.IS
             OnRebindStarted?.Invoke(action, bindingIndex);
 
             return rebind;
+        }
+
+        /// <summary>
+        /// Cancels a started rebind through any of the controls. It hears an event after the rebind,
+        /// which only collects controls from it and binds one in a later update.
+        /// </summary>
+        private static void CancelThroughEach(InputActionRebindingExtensions.RebindingOperation rebind, InputControl[] controls)
+        {
+            // A caller may also end the rebind with its Dispose(), which calls nothing back but releases
+            // the list of candidates. With room made in that list here, its capacity is zero only once
+            // the rebind is over, however it ended.
+            InputControl anyControl = Array.Find(controls, control => control != null);
+            rebind.AddCandidate(anyControl, 0f);
+            rebind.RemoveCandidate(anyControl);
+
+            Action<InputEventPtr, InputDevice> listener = null;
+            listener = (eventPtr, device) =>
+            {
+                if (rebind.candidates.Capacity == 0)
+                {
+                    InputSystem.onEvent -= listener;
+                    return;
+                }
+
+                if (!eventPtr.IsA<StateEvent>() && !eventPtr.IsA<DeltaStateEvent>())
+                {
+                    return;
+                }
+
+                foreach (InputControl control in controls)
+                {
+                    if (control != null && control.device == device && control.HasValueChangeInEvent(eventPtr))
+                    {
+                        // Like the Input System's own cancel control, this one triggers no action.
+                        eventPtr.handled = true;
+                        rebind.Cancel();
+                        return;
+                    }
+                }
+            };
+            InputSystem.onEvent += listener;
         }
 
         private static void RestoreEnabledState(InputAction action, bool wasEnabled)
