@@ -2,6 +2,8 @@
     "name": "Mu3Library.Game.WatermelonGame.Tests.Editor",
     "rootNamespace": "Mu3Library.Game.WatermelonGame.Tests",
     "references": [
+        "Mu3Library",
+        "Mu3Library.Foundation",
         "Mu3Library.Game.WatermelonGame",
         "Unity.InputSystem",
         "Unity.InputSystem.TestFramework",

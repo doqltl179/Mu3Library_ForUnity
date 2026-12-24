@@ -129,6 +129,8 @@ namespace Mu3Library.Game.WatermelonGame.Board.Config
 
         /// <summary>
         /// The playlist tracks as the array the audio manager takes, null while none are set.
+        /// <br/> Every call returns a new array: the audio manager knows a playlist by the array it
+        /// <br/> was started with, and several boards can share one configuration.
         /// <br/> The empty entries are dropped here, the audio manager reports every one it is
         /// <br/> handed, and a list that is still being filled in carries plenty of them.
         /// </summary>
@@ -151,11 +153,6 @@ namespace Mu3Library.Game.WatermelonGame.Board.Config
             if (clipCount == 0)
             {
                 return null;
-            }
-
-            if (clipCount == _bgmClips.Length)
-            {
-                return _bgmClips;
             }
 
             AudioClip[] clips = new AudioClip[clipCount];

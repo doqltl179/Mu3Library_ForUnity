@@ -366,6 +366,50 @@ namespace Mu3Library.Tests
             yield return RunUntil(() => PlayingBgm(_clipB) != null, "the playlist played its next track");
         }
 
+        [Test]
+        public void StopBgmPlaylist_ClipsItWasStartedWith_StopsIt([Values] bool hasEmptyEntry)
+        {
+            AudioClip[] clips = hasEmptyEntry ? new[] { null, _clipA } : new[] { _clipA, _clipB };
+            _manager.PlayBgmPlaylist(clips);
+            Assert.IsNotNull(PlayingBgm(_clipA), "The playlist started.");
+
+            _manager.StopBgmPlaylist(clips);
+
+            Assert.IsNull(PlayingBgm(_clipA), "The playlist stopped.");
+        }
+
+        [UnityTest]
+        public IEnumerator StopBgmPlaylist_ClipsItWasStartedWith_StopsItBetweenTracks()
+        {
+            AudioClip[] clips = { _clipA, _clipB };
+            _manager.PlayBgmPlaylist(clips, PlaylistInterval);
+            BgmController controller = PlayingBgm(_clipA);
+
+            EndTrack(controller);
+            yield return RunUntil(() => controller.IsCompleted, "the first track ended");
+
+            _manager.StopBgmPlaylist(clips);
+            yield return RunFor(PlaylistInterval * 4);
+
+            Assert.IsNull(PlayingBgm(_clipB), "The next track did not start.");
+        }
+
+        [Test]
+        public void StopBgmPlaylist_ClipsOfAReplacedPlaylist_LeavesTheNewMusicPlaying()
+        {
+            AudioClip[] clips = { _clipA, _clipB };
+
+            _manager.PlayBgmPlaylist(clips);
+            _manager.PlayBgm(_bossClip);
+            _manager.StopBgmPlaylist(clips);
+            Assert.IsNotNull(PlayingBgm(_bossClip), "The track that replaced the playlist plays on.");
+
+            _manager.PlayBgmPlaylist(clips);
+            _manager.PlayBgmPlaylist(new[] { _clipA, _clipB });
+            _manager.StopBgmPlaylist(clips);
+            Assert.IsNotNull(PlayingBgm(_clipA), "A playlist of the same clips, started with another array, plays on.");
+        }
+
         [UnityTest]
         public IEnumerator FadeOutBgm_WhilePlaylistWaitsBetweenTracks_HoldsTheNextTrackUntilFadeIn()
         {

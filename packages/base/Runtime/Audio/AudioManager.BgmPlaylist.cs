@@ -8,6 +8,12 @@ namespace Mu3Library.Audio
         private AudioClip[] _playlist = null;
 
         /// <summary>
+        /// The array the caller started the playlist with, which <see cref="StopBgmPlaylist(AudioClip[])"/>
+        /// knows it by. <see cref="_playlist"/> is another one when null clips were dropped.
+        /// </summary>
+        private AudioClip[] _playlistSource = null;
+
+        /// <summary>
         /// Indices into <see cref="_playlist"/> in the order they will be played.
         /// Matches the original order when shuffle is off; randomised when on.
         /// </summary>
@@ -72,6 +78,7 @@ namespace Mu3Library.Audio
             StopBgm();
 
             _playlist = validClips;
+            _playlistSource = clips;
             _playlistRemainingCycles = loopCount <= 0 ? -1 : loopCount;
             _playlistShuffle = shuffle;
             _playlistInterval = Mathf.Max(0f, interval);
@@ -86,6 +93,14 @@ namespace Mu3Library.Audio
         public void StopBgmPlaylist()
         {
             StopBgm();
+        }
+
+        public void StopBgmPlaylist(AudioClip[] clips)
+        {
+            if (_isPlaylistActive && ReferenceEquals(_playlistSource, clips))
+            {
+                StopBgm();
+            }
         }
 
         /// <summary>
@@ -131,6 +146,7 @@ namespace Mu3Library.Audio
             _isPlaylistActive = false;
             _isPlaylistWaitingInterval = false;
             _playlist = null;
+            _playlistSource = null;
             _playlistOrder = null;
         }
 
@@ -254,6 +270,7 @@ namespace Mu3Library.Audio
                     // All requested cycles done — clean up.
                     _isPlaylistActive = false;
                     _playlist = null;
+                    _playlistSource = null;
                     _playlistOrder = null;
                     return;
                 }
