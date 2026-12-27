@@ -48,6 +48,7 @@ namespace Mu3Library.Tests
     /// </para>
     /// </remarks>
     [Category("Performance")]
+    [Category("SameInEveryProject")]
     public class MultiplayerPerformanceTests
     {
         /// <summary>Who the clients' messages go to.</summary>

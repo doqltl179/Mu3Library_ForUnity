@@ -196,6 +196,11 @@ class TestEntryPointTests(FixtureRepositoryTestCase):
     """Runs the real test-unity.sh with a fake Unity that writes the results it is given."""
 
     TESTABLE_CONFIGS = frozenset({"shared", "leaf"})
+    # A result file that holds a fixture of the category whose tests are the same in every project.
+    SHARED_TEST_RESULTS = nunit_results(passed=3).replace(
+        "\n\n  </test-suite>",
+        '\n    <properties><property name="Category" value="SameInEveryProject" /></properties>\n  </test-suite>',
+    )
 
     def run_tests(self, *arguments: str, results: str = "", unity_status: int = 0, **fake: str):
         """Run test-unity.sh; fake sets FAKE_UNITY_<NAME> variables, such as log, ticks, and sleep."""
@@ -901,6 +906,32 @@ class TestEntryPointTests(FixtureRepositoryTestCase):
         ran = [line for line in completed.stdout.splitlines() if line.startswith("fake unity ran ")]
         self.assertEqual(2, len(ran), completed.stdout)
         self.assertIn("EditMode tests failed for 2 target(s)", completed.stderr)
+
+    def test_the_first_target_with_results_runs_the_tests_that_every_project_shares(self) -> None:
+        # The targets run in the order leaf, shared.
+        for name, first, arguments, left_out in (
+            ("the later target leaves them out", self.SHARED_TEST_RESULTS, (), True),
+            ("a first target without results leaves them to the next", "", (), False),
+            ("a filter runs in every target", self.SHARED_TEST_RESULTS, ("--filter", "Fixture"), False),
+        ):
+            with self.subTest(name), tempfile.TemporaryDirectory() as runs:
+                completed = self.run_tests(
+                    "all",
+                    *arguments,
+                    run_file=str(Path(runs) / "runs"),
+                    results_1=first,
+                    results_2=self.SHARED_TEST_RESULTS,
+                )
+
+                lines = completed.stdout.splitlines()
+                unity_arguments = [line for line in lines if line.startswith("fake unity arguments: ")]
+                self.assertEqual(2, len(unity_arguments), completed.stdout)
+                self.assertNotIn("-testCategory", unity_arguments[0])
+                self.assertEqual(left_out, "-testCategory !SameInEveryProject " in unity_arguments[1])
+                notice = "    left out: the SameInEveryProject tests, which leaf ran"
+                self.assertEqual(int(left_out), lines.count(notice), completed.stdout)
+                if left_out:
+                    self.assertTrue(lines[lines.index(notice) - 1].startswith("  - shared: "), completed.stdout)
 
     def test_dry_run_shows_where_each_target_would_run(self) -> None:
         completed = self.run_tests("all", "--dry-run")
