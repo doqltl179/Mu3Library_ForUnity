@@ -80,7 +80,7 @@ An entry that starts with `Replaces «<Section>» in <page>.md:` replaces, in th
 | `commands.build` | `bash ./compile-unity.sh changed` |
 | `commands.test` | `bash ./test-unity.sh changed` |
 | `commands.test_playmode` | `bash ./test-unity.sh changed --platform playmode` |
-| `commands.test_tools` | `PYTHONPATH=tools/cli/src python -m unittest discover -s tools/cli/tests` |
+| `commands.test_tools` | `python tools/cli/tests/run_parallel.py` |
 
 Not available (report the gap, do not guess): `install`, `lint`, `format`, `typecheck`, `e2e`, `run`, `worktree_setup`, `worktree_teardown`
 
