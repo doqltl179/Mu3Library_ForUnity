@@ -157,7 +157,10 @@ to_windows_path() {
 
     if [[ -n "$WINDOWS_REPO_ROOT" && "$path/" == "$REPO_ROOT"/* ]]; then
         path="${path#"$REPO_ROOT"}"
-        printf '%s\n' "$WINDOWS_REPO_ROOT${path//\//\\}"
+        path="${path//\//\\}"
+        # The root of a drive, such as K:\ of a subst drive, ends with a separator already.
+        [[ "$WINDOWS_REPO_ROOT" != *\\ ]] || path="${path#\\}"
+        printf '%s\n' "$WINDOWS_REPO_ROOT$path"
         return
     fi
 

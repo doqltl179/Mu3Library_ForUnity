@@ -5,7 +5,8 @@ starts, so several at once finish sooner. Each process takes a few tests of one 
 that the class's fixture is built once for them. The tests marked with shell_harness.runs_alone,
 which time something that a busy machine delays, run after the others, one at a time.
 
-python -m unittest discover -s tools/cli/tests still runs the same tests one after another.
+With tools/cli/src in PYTHONPATH, python -m unittest discover -s tools/cli/tests runs the same tests
+one after another.
 """
 
 from __future__ import annotations
