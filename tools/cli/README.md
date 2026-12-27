@@ -68,12 +68,20 @@ From bash, `source tools/dev/activate.sh` does the same. [../README.md](../READM
 Run the dependency-light tool unit tests from the repository root:
 
 ```powershell
+python tools/cli/tests/run_parallel.py
 $env:PYTHONPATH = "tools/cli/src"
-python -m unittest discover -s tools/cli/tests -v
 python -m repo check
 ```
 
-The same suite runs from Git Bash:
+`run_parallel.py` runs the tests in as many processes at once as half the logical processors, or as `--jobs` says, and prints only the tests that failed and the totals. A test that times something a busy machine delays carries the decorator `runs_alone` of `shell_harness.py` and runs after the others, one at a time; mark a new one so. `unittest` runs the same tests one after another, or one module, class, or test by its name:
+
+```powershell
+$env:PYTHONPATH = "tools/cli/src;tools/cli/tests"
+python -m unittest discover -s tools/cli/tests -v
+python -m unittest test_unity_runs.CompileLogTests -v
+```
+
+From Git Bash:
 
 ```bash
 PYTHONPATH=tools/cli/src python -m unittest discover -s tools/cli/tests -v

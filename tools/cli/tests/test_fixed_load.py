@@ -14,6 +14,7 @@ from unittest import mock
 from common.checkout import repo_root
 from fixed_load import fixed_load
 from fixed_load.fixed_load import DataStore, ProcessEntry, Record, TestLog, count_other_processes, descendants
+from shell_harness import runs_alone
 
 HELPER = repo_root() / "tools" / "cli" / "src" / "fixed_load" / "fixed_load.py"
 
@@ -238,6 +239,7 @@ class RecordTests(unittest.TestCase):
         self.assertIn("data_store_pids=", Record(spinners=0).lines())
 
 
+@runs_alone
 class SupervisorTests(unittest.TestCase):
     """Runs the helper as test-unity.sh runs it, with spinners that wait instead of spinning."""
 

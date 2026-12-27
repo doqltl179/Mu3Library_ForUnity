@@ -78,5 +78,5 @@ Project facts, commands, and parameters are in `AGENTS.md` «This Project».
 
 - Paths: `tools/**`, `compile-unity.sh`, `test-unity.sh`, `.editorconfig`, `.gitattributes`
 - Stack packs (read before editing): [python](.ai/kit/core/stacks/languages/python.md), [shell](.ai/kit/core/stacks/languages/shell.md)
-- Commands for this role: `commands.test_tools` (`PYTHONPATH=tools/cli/src python -m unittest discover -s tools/cli/tests`)
+- Commands for this role: `commands.test_tools` (`python tools/cli/tests/run_parallel.py`)
 - Notes: Repository support tooling only; it never owns Unity package behavior. Catalog: tools/README.md.

@@ -472,6 +472,15 @@ class ShortPathTests(unittest.TestCase):
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertEqual(self.short_root / "packages" / "base", Path(completed.stdout.strip()))
 
+    def test_a_checkout_at_the_root_of_a_drive_keeps_one_separator_after_the_drive(self) -> None:
+        completed = run_sourced(
+            repo_root() / "compile-unity.sh",
+            "WINDOWS_REPO_ROOT='K:\\'; to_windows_path \"$REPO_ROOT\"; to_windows_path \"$REPO_ROOT/log/full.xml\"",
+        )
+
+        self.assertEqual(0, completed.returncode, completed.stderr)
+        self.assertEqual(["K:\\", "K:\\log\\full.xml"], completed.stdout.splitlines())
+
 
 if __name__ == "__main__":
     unittest.main()

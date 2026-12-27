@@ -96,6 +96,9 @@ LOAD_PYTHON=""
 LOAD_UNAVAILABLE=""
 LOAD_HELPER_PID=""
 LOAD_STOP_FILE=""
+# REPO_ROOT as Windows spells it, which load_project_configs sets, so that
+# to_windows_path starts no cygpath for it or for a path below it.
+WINDOWS_REPO_ROOT=""
 
 # One entry per config, at the index of its name in TARGET_KEYS: the Editor
 # version its ProjectVersion.txt names, 1 when its manifest lists testables,
@@ -151,6 +154,15 @@ detect_host_platform() {
 
 to_windows_path() {
     local path="$1"
+
+    if [[ -n "$WINDOWS_REPO_ROOT" && "$path/" == "$REPO_ROOT"/* ]]; then
+        path="${path#"$REPO_ROOT"}"
+        path="${path//\//\\}"
+        # The root of a drive, such as K:\ of a subst drive, ends with a separator already.
+        [[ "$WINDOWS_REPO_ROOT" != *\\ ]] || path="${path#\\}"
+        printf '%s\n' "$WINDOWS_REPO_ROOT$path"
+        return
+    fi
 
     if command -v cygpath >/dev/null 2>&1; then
         cygpath -w "$path"
@@ -225,6 +237,12 @@ load_project_configs() {
     fi
     if [[ -n "$EDITOR_VERSION" ]]; then
         arguments+=(--editor-version "$EDITOR_VERSION")
+    fi
+    # Both are found here rather than in the substitution below, which would
+    # forget them.
+    find_tools_python
+    if command -v cygpath >/dev/null 2>&1; then
+        WINDOWS_REPO_ROOT="$(cygpath -w "$REPO_ROOT")"
     fi
     output="$(run_projects_tool describe ${arguments[@]+"${arguments[@]}"})" || exit 1
 
@@ -1087,6 +1105,7 @@ start_load_helper() {
 
     LOAD_STOP_FILE="$base.load-stop"
     for earlier in "$base.load" "$LOAD_STOP_FILE" "$base.uds-service.log"; do
+        [[ -e "$earlier" || -L "$earlier" ]] || continue
         rm -f -- "$earlier" 2>/dev/null \
             || printf 'warning: could not remove %s, which an earlier run left\n' "${earlier#"$REPO_ROOT"/}" >&2
     done
