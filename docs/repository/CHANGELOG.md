@@ -7,6 +7,15 @@ Package release notes remain in:
 - `docs/changelog/CHANGELOG.ko.md`
 - `docs/changelog/CHANGELOG.ja.md`
 
+## 2026-12-27 (tool tests in parallel)
+
+### Changed
+- `commands.test_tools` is now `python tools/cli/tests/run_parallel.py`, which runs the tool tests in several processes at once, as many as half the logical processors unless `--jobs` says otherwise (#685). On one machine with 16 logical processors, while a game and another Unity ran beside it, 351 tests one after another took 568 s and the new command 146 s for 352. It prints only the tests that failed and the totals. The tests that time something a busy machine delays carry the decorator `runs_alone` and run after the others, one at a time. `python -m unittest discover -s tools/cli/tests` still runs the same tests one after another ([tools/cli/README.md](../../tools/cli/README.md#verification)).
+- `compile-unity.sh` and `test-unity.sh` start fewer processes for each run: they look for Python once instead of twice, start `rm` only for a file that exists, and spell paths inside the repository for Windows without `cygpath`. On the same machine a run against the fake Unity took a median of 3.0 s instead of 3.7 s for `test-unity.sh` and 2.5 s instead of 3.1 s for `compile-unity.sh`. What they print and pass to Unity stays the same.
+
+### What an existing checkout needs
+- Nothing.
+
 ## 2026-12-24 (agentkit 2.0.0)
 
 ### Changed

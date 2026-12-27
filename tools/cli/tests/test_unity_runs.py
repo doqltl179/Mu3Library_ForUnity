@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fixture_repository import CONFIGS, FAKE_UNITY, LOAD_HELPER, FixtureRepositoryTestCase
-from shell_harness import bash_or_skip
+from shell_harness import bash_or_skip, runs_alone
 from test_compile_selection import run_plan
 from common.bash import bash_script_command
 from fixed_load import fixed_load
@@ -355,6 +355,7 @@ class TestEntryPointTests(FixtureRepositoryTestCase):
                 alive = subprocess.run([str(bash_or_skip()), "-c", f"kill -0 {sleeper}"], capture_output=True, check=False)
                 self.assertNotEqual(0, alive.returncode, f"sleep {sleeper} outlived the stopped run")
 
+    @runs_alone
     def test_unity_that_keeps_logging_is_not_stopped(self) -> None:
         # 12 ticks 0.2 s apart run for 2.4 s, longer than the 2 s the log may stand still, and the
         # gap between two ticks may grow almost tenfold under load before it counts as a stall.
@@ -951,6 +952,7 @@ class FixedLoadRunTests(FixtureRepositoryTestCase):
         self.assertEqual("", record["spinners_left"])
         return pids
 
+    @runs_alone
     def test_the_load_starts_at_the_first_test_of_each_run_and_ends_with_it(self) -> None:
         # The fake logs the first test at once and keeps running for 0.6 s, the load's time.
         completed = self.run_tests(
@@ -992,6 +994,7 @@ class FixedLoadRunTests(FixtureRepositoryTestCase):
             )
         self.assertEqual([], list(self.results_dir().glob("*.load-stop")))
 
+    @runs_alone
     def test_the_load_ends_with_the_last_test_the_plan_names(self) -> None:
         began = round(time.time() * 1000)
         plan = '##utp:{"type":"TestPlan","time":%d,"version":2,"phase":"Immediate","tests":["Fixture.Tests.Hangs"]}' % began
@@ -1682,6 +1685,7 @@ class CompileLogTests(FixtureRepositoryTestCase):
         alive = subprocess.run([str(bash_or_skip()), "-c", f"kill -0 {sleeper}"], capture_output=True, check=False)
         self.assertNotEqual(0, alive.returncode, f"sleep {sleeper} outlived the stopped run")
 
+    @runs_alone
     def test_unity_that_keeps_logging_is_not_stopped(self) -> None:
         # 12 ticks 0.2 s apart run for 2.4 s, longer than the 2 s the log may stand still, and the
         # gap between two ticks may grow almost tenfold under load before it counts as a stall.
@@ -1790,13 +1794,18 @@ class CompileLogTests(FixtureRepositoryTestCase):
 }
 """
         self.addCleanup(shutil.rmtree, self.root / "log", ignore_errors=True)
+        names = ("leaf.load", "leaf.load-stop", "leaf.uds-service.log")
+        logs = self.log_file("leaf").parent
+        logs.mkdir(parents=True)
+        for name in names:
+            (logs / name).write_text("kept by an earlier run\n", encoding="utf-8")
         completed = self.run_functions(
             "compile-unity.sh", failing_record_removal + 'compile_main "$@"', "leaf", environment=self.unity_environment()
         )
 
         self.assertEqual(0, completed.returncode, completed.stderr)
         self.assertIn("Unity compilation succeeded: leaf", completed.stdout.splitlines())
-        for name in ("leaf.load", "leaf.load-stop", "leaf.uds-service.log"):
+        for name in names:
             self.assertIn(
                 f"warning: could not remove log/unity-compile/{name}, which an earlier run left",
                 completed.stderr.splitlines(),
@@ -1830,6 +1839,7 @@ class DataStoreRecordTests(FixtureRepositoryTestCase):
     as Unity runs its service: a copy of cmd.exe named as Unity names the service.
     """
 
+    @runs_alone
     def test_the_record_gives_the_end_and_the_exit_code_of_a_service_that_descends_from_the_script(self) -> None:
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)

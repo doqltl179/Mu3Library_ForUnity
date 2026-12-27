@@ -68,15 +68,17 @@ From bash, `source tools/dev/activate.sh` does the same. [../README.md](../READM
 Run the dependency-light tool unit tests from the repository root:
 
 ```powershell
+python tools/cli/tests/run_parallel.py
 $env:PYTHONPATH = "tools/cli/src"
-python -m unittest discover -s tools/cli/tests -v
 python -m repo check
 ```
 
-The same suite runs from Git Bash:
+`run_parallel.py` runs the tests in as many processes at once as half the logical processors, or as `--jobs` says, and prints only the tests that failed and the totals. A test that times something a busy machine delays carries the decorator `runs_alone` of `shell_harness.py` and runs after the others, one at a time; mark a new one so. `unittest` runs the same tests one after another, or one module, class, or test by its name:
 
-```bash
-PYTHONPATH=tools/cli/src python -m unittest discover -s tools/cli/tests -v
+```powershell
+$env:PYTHONPATH = "tools/cli/src;tools/cli/tests"
+python -m unittest discover -s tools/cli/tests -v
+python -m unittest test_unity_runs.CompileLogTests -v
 ```
 
 The tests that run `compile-unity.sh` find bash the way `mu3-unity` does, so they run from PowerShell too. They run the scripts against a fake Unity, with a work root of each test's own as `MU3_WORK_ROOT` and `UNITY_LOG_POLL_SECONDS=0.02` in the environment, so the stall watch looks at the fake's log every 0.02 s instead of every second, the interval a real run keeps. They are skipped, and the summary shows a skip count, on a host where `mu3-unity doctor` reports a failing `Bash` check. The tests that check who holds a lock file are also skipped on a host other than Windows without `lsof`, which the scripts and the doctor use for that check.

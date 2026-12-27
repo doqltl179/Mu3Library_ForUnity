@@ -6,9 +6,19 @@ import os
 import subprocess
 import unittest
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Mapping, Sequence, TypeVar
 
 from common.bash import BashNotFoundError, find_bash
+
+
+Test = TypeVar("Test")
+
+
+def runs_alone(test: Test) -> Test:
+    """Mark a test, or a class of them, that times something a busy machine delays, so that
+    run_parallel.py runs it after the others, with no other test beside it."""
+    test.runs_alone = True
+    return test
 
 
 def bash_or_skip() -> Path:

@@ -1351,7 +1351,9 @@ test_target() {
     UNITY_LOG_FILE="$RESULTS_DIR/$target_key-$PLATFORM_KEY$RUN_FILE_SUFFIX.log"
     # The helper starts the load at the first test this run's Unity logs, so a
     # log that an earlier run left must not be there for it to read.
-    rm -f -- "$UNITY_LOG_FILE"
+    if [[ -e "$UNITY_LOG_FILE" || -L "$UNITY_LOG_FILE" ]]; then
+        rm -f -- "$UNITY_LOG_FILE"
+    fi
     RUN_COUNTS=()
     start_load_helper "${results_file%.xml}" "$LOAD_SPINNERS"
 
