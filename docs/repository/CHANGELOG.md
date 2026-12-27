@@ -7,6 +7,14 @@ Package release notes remain in:
 - `docs/changelog/CHANGELOG.ko.md`
 - `docs/changelog/CHANGELOG.ja.md`
 
+## 2026-12-27 (shared tests run once)
+
+### Changed
+- When `test-unity.sh` runs several projects in one command, the tests that check the same code in the same way in every project run only in the first project that writes results (#683). They carry the NUnit category `SameInEveryProject`: four Multiplayer fixtures of Base, which took most of each project's test time and ran in all four projects after every change to Base. The later projects leave them out, and the summary says so under each. A command that names one project, or passes `--filter`, runs what it ran before.
+
+### What an existing checkout needs
+- Nothing.
+
 ## 2026-12-24 (agentkit 2.0.0)
 
 ### Changed

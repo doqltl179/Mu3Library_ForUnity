@@ -28,6 +28,7 @@ namespace Mu3Library.Tests
     /// do. Every backend here listens on a port of its own and writes a lobby file of its own, so
     /// one process can play all of them; the tests wait in real time for the sockets to deliver.
     /// </summary>
+    [Category("SameInEveryProject")]
     public class MultiplayerLocalMachineTests
     {
         private const string GameId = "tests.multiplayer.machine";

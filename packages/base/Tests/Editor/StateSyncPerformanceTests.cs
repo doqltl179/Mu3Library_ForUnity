@@ -29,6 +29,7 @@ namespace Mu3Library.Tests
     /// another player's allocation starts can land in a host frame.
     /// </remarks>
     [Category("Performance")]
+    [Category("SameInEveryProject")]
     public class StateSyncPerformanceTests
     {
         private const string GameId = "tests.statesync.performance";

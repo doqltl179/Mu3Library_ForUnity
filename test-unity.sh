@@ -37,6 +37,11 @@ PLATFORM_KEY="editmode"
 TEST_PLATFORM="EditMode"
 # The pattern --filter passes to Unity's -testFilter; empty runs every test.
 TEST_FILTER=""
+# The NUnit category of the tests that check the same code in the same way in
+# every project, and the target of this command whose results hold them, which
+# test_target sets; the targets after it leave them out.
+readonly SHARED_TESTS_CATEGORY="SameInEveryProject"
+SHARED_TESTS_TARGET=""
 # How long a target's Unity log may stay the same before compile-unity.sh's
 # run_unity_for_target stops Unity as stalled; --stall-timeout sets it.
 UNITY_STALL_SECONDS=600
@@ -190,6 +195,12 @@ begins and ends, beside it as <target>-<platform>.log. A failed test or a
 stalled or failed Unity run does not stop the remaining targets, and a summary
 closes the run; a target that cannot start, such as a project that an Editor
 has open or that cannot be generated, stops the script at once.
+
+The tests in the category SameInEveryProject check the same code in the same
+way in every project, so when a command runs several targets, only the first
+one that writes results runs them. The later ones leave them out, and the
+summary says so under each. A command that names one target runs all of its
+tests, and --filter leaves nothing out.
 
 Under each run the summary gives how many other Unity processes, those the run
 did not start, ran as it started and while it ran, and with --load-spinners
@@ -1313,6 +1324,7 @@ test_target_repeatedly() {
         if [[ "$ENVIRONMENT_FAILED_COUNT" -gt "$environment_failed_before" ]]; then
             REPEAT_ENVIRONMENT_FAILED_RUNS=$((REPEAT_ENVIRONMENT_FAILED_RUNS + 1))
         fi
+        add_left_out_tests_to_summary "$target_key"
         add_counted_repeats_to_summary
         add_path_limit_warnings_to_summary
         add_load_to_summary
@@ -1323,6 +1335,25 @@ test_target_repeatedly() {
     RUN_FILE_SUFFIX=""
 
     add_repeat_totals_to_summary "$target_key"
+}
+
+# Whether the target leaves out the tests of SHARED_TESTS_CATEGORY, since an
+# earlier target of this command ran them. A --filter names the tests to run in
+# each target, so nothing is left out of it.
+leaves_out_shared_tests() {
+    local target_key="$1"
+
+    [[ -z "$TEST_FILTER" && -n "$SHARED_TESTS_TARGET" && "$SHARED_TESTS_TARGET" != "$target_key" ]]
+}
+
+# Says under the summary entry of the target that test_target ran last that it
+# left those tests out, since its count is lower than in a run of its own.
+add_left_out_tests_to_summary() {
+    local target_key="$1"
+
+    if leaves_out_shared_tests "$target_key"; then
+        SUMMARY_LINES+=("  left out: the $SHARED_TESTS_CATEGORY tests, which $SHARED_TESTS_TARGET ran")
+    fi
 }
 
 test_target() {
@@ -1341,6 +1372,9 @@ test_target() {
 
     if [[ -n "$TEST_FILTER" ]]; then
         unity_arguments+=(-testFilter "$TEST_FILTER")
+    fi
+    if leaves_out_shared_tests "$target_key"; then
+        unity_arguments+=(-testCategory "!$SHARED_TESTS_CATEGORY")
     fi
 
     mkdir -p "$RESULTS_DIR"
@@ -1397,6 +1431,11 @@ test_target() {
     counts="$total tests, $passed passed, $failed failed, $skipped skipped, $inconclusive inconclusive"
     RUN_COUNTS=("$total" "$passed" "$failed" "$skipped" "$inconclusive")
     find_load_problem "$total"
+    # A target whose Unity wrote no results leaves the tests to the next one.
+    if [[ -z "$SHARED_TESTS_TARGET" ]] &&
+        grep -qF "name=\"Category\" value=\"$SHARED_TESTS_CATEGORY\"" -- "$results_file"; then
+        SHARED_TESTS_TARGET="$target_key"
+    fi
 
     # Unity logs the end of its Data Store service as an error, which fails
     # the test then running whatever that test checks, so a failure on that
@@ -1526,6 +1565,7 @@ test_main() {
             test_target_repeatedly "$target_key"
         else
             test_target "$target_key"
+            add_left_out_tests_to_summary "$target_key"
             add_counted_repeats_to_summary
             add_path_limit_warnings_to_summary
             add_load_to_summary

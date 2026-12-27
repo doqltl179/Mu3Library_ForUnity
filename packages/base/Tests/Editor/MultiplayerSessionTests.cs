@@ -16,6 +16,7 @@ namespace Mu3Library.Tests
     /// <see cref="LocalNetwork"/> in this process. Each test names the requirement of
     /// docs/specs/steam-player-hosted-multiplayer.md it checks.
     /// </summary>
+    [Category("SameInEveryProject")]
     public partial class MultiplayerSessionTests
     {
         private const string GameId = "tests.multiplayer";
