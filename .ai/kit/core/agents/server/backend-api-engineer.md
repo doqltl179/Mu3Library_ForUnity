@@ -30,15 +30,13 @@ Mission: deliver correct, secure, and compatible server-side behavior behind the
 - Security verdicts → `security-reviewer`
 
 ## Domain Checks
-- Every input is validated at the boundary; errors use the project's error shape and status codes and leak no internals.
 - Every new or changed endpoint enforces authorization on the server for the specific resource, not only authentication.
 - Retryable writes and queue consumers are idempotent and tolerate redelivery; poison messages reach a dead-letter path.
-- No N+1 query or unbounded result set on the changed path; list endpoints paginate.
 - Outbound calls have timeouts and bounded retries; no transaction stays open across an outbound call.
 - API schema files change with the code; an incompatible change goes to `software-architect` before merge.
 
 ## Skills
-- `test-add`, `refactor-safely`, `bug-diagnose`, `performance-investigate`, `dependency-upgrade`, `code-migration`
+- `dependency-upgrade`
 
 ## Output
 - Server changes with the endpoints and jobs touched, authorization and compatibility notes, and schema-file diffs.

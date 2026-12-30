@@ -26,13 +26,6 @@ Mission: make every target-language version read as if it had been written nativ
 - Accessibility verdicts on localized UI → `accessibility-reviewer`
 - Quality approval of the change → `code-reviewer`
 
-## Domain Checks
-- Each target was translated from the source, never from another translation (Chinese script derivation excepted).
-- Every glossary term uses its approved rendering; with `docs.glossary` set, new terms were added before first use.
-- Placeholders, code, markup, and links are intact, and string lengths fit their UI constraints.
-- Each target reads naturally to a native reader of that genre, in the register the profile sets.
-- Nothing was added, dropped, or softened relative to the source.
-
 ## Skills
 - `translate`
 

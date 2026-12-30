@@ -12,28 +12,16 @@ sources: ["https://www.gnu.org/software/bash/manual/", "https://tiswww.case.edu/
 # Shell (Bash, sh, PowerShell)
 
 ## Detect
-- Interpreter from the shebang (`#!/usr/bin/env bash`, `#!/bin/sh`) or extension. A `sh` script must stay POSIX: no arrays, `[[ ]]`, `<<<`, or `function` keyword.
 - Target OS and runner: CI image, container base image (`/bin/sh` is often dash or BusyBox, not bash), macOS (BSD tools, bash 3.2), Windows.
 - PowerShell edition: `#Requires -Version`/`-PSEdition`, and whether callers run `pwsh` (PowerShell 7) or `powershell` (Windows PowerShell 5.1).
-- Lint and format config: `.shellcheckrc`, shfmt settings in `.editorconfig`, `PSScriptAnalyzerSettings.psd1`; Pester tests (`*.Tests.ps1`).
 
 ## Conventions
 - Bash: start with `set -euo pipefail`. POSIX `sh`: `set -eu`, and add `pipefail` only when every target shell supports it (see «Version Notes»).
-- Quote every expansion: `"$var"`, `"$@"`, `"$(cmd)"`. Build argument lists as bash arrays, not strings.
-- Use `$(...)` not backticks; `[[ ]]` in bash and `[ ]` in `sh`; `printf` instead of `echo` for arbitrary data; `read -r`; `command -v` instead of `which`.
-- Declare function variables `local` in bash; handle `cd` failure (`cd "$dir" || exit 1`).
-- Create temp files with `mktemp` and remove them in `trap '...' EXIT`.
 - Validate paths before deleting: `rm -rf -- "${target:?}"` aborts when the variable is unset or empty. Never `rm -rf` a variable or glob that was not validated.
 - PowerShell: start scripts with `Set-StrictMode -Version Latest` and `$ErrorActionPreference = 'Stop'`; check `$LASTEXITCODE` after native commands.
 - PowerShell: name functions `Verb-Noun` with approved verbs (`Get-Verb`); use `[CmdletBinding()]` and typed `param()` with validation attributes; support `-WhatIf` via `SupportsShouldProcess` in destructive functions; write full cmdlet and parameter names, not aliases.
 
-## Verify
-- `commands.lint`, or `shellcheck <file>` (add `-s sh` or `-s bash` when there is no shebang); `bash -n <file>` for syntax; `shfmt -d <file>` when the project uses shfmt.
-- PowerShell: `Invoke-ScriptAnalyzer -Path <file>`; `Invoke-Pester` when tests exist.
-- Run portable scripts on every target OS and shell, for example through the CI matrix.
-
 ## Pitfalls
-- Unquoted expansions word-split and glob; `for f in $(ls)` breaks on spaces. Iterate globs directly, or use `find ... -print0` with `while IFS= read -r -d ''`.
 - `set -e` does not fire inside `if`/`while` conditions, `&&`/`||` lists, or functions called from them; check critical commands explicitly.
 - GNU-only forms fail on BSD/macOS: `sed -i` without a suffix argument, `date -d`, `stat -c`. Use portable alternatives or branch on `uname`.
 - CRLF line endings break bash scripts (`$'\r': command not found`); keep LF. Read a file's line endings with `git ls-files --eol <path>` or `file <path>`, not by counting `\r` with `grep`: on Windows, GNU grep may read each CR-LF pair as a plain newline unless `-U` is given.

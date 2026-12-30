@@ -15,13 +15,13 @@ sources: ["<official documentation URL>", "<release notes URL>"]
 - <how to learn the project's actual setup: config files, versions, package manager, scripts>
 
 ## Conventions
-- <durable, idiomatic rule>
+- <choice between valid options, or rule that agents break without it>
 
 ## Verify
-- <typical check; prefer the profile's `commands.*`>
+- <check that is easy to miss, or command that needs the user's confirmation>
 
 ## Pitfalls
-- <common agent mistake> — <correct alternative>
+- <surprising behavior of the tool> — <correct alternative>
 
 ## Version Notes
 - <version-sensitive fact> (as of <YYYY-MM>, per <source>)

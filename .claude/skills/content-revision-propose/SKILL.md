@@ -11,8 +11,7 @@ description: "Judge one idea for changing an existing part of one content (an au
 - The user brings an idea for changing a unit of one existing content and wants it judged before building.
 
 ## Do Not Use When
-- The unit behaves wrongly or crashes → `bug-diagnose`.
-- The unit is too slow or uses too many resources → `performance-investigate`.
+- The unit behaves wrongly, crashes, is too slow, or uses too many resources → a defect for its execution owner, not a content question.
 - The change needs a new rule or element → `content-expansion-propose`; the idea is new content → `new-content-propose`.
 
 ## Inputs

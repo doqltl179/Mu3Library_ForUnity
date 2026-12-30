@@ -12,7 +12,7 @@ description: "Start a unit's workspace: run the preflight in the main checkout, 
 
 ## Do Not Use When
 - The unit has no issue yet, `policy.issue_first` is on, and `hosting.platform` is not `"none"` → `github-issue-create` first.
-- A worktree for this unit already exists → work inside it; record work with `git-commit`.
+- A worktree for this unit already exists → work inside it.
 - The task branch exists but lags its base → `git-conflict-resolve`.
 - The work is not yet one bounded unit → `work-decompose` first.
 

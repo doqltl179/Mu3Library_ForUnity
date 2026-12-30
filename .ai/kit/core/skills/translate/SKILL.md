@@ -12,7 +12,7 @@ reviewed: 2026-10-09
 - A text needs a version in another language, or its source changed and existing translations must follow.
 
 ## Do Not Use When
-- The source itself must be written or corrected → its owner first (docs: `project-docs-sync`; UI copy: the `ux-designer` role).
+- The source itself must be written or corrected → its owner first (docs: «Doc Sync Rule» in [documentation.md](../../wiki/workflows/documentation.md); UI copy: the `ux-designer` role).
 - The task is i18n plumbing (string extraction, locale loading, formatting libraries) → the surface owner's normal workflow.
 
 ## Inputs

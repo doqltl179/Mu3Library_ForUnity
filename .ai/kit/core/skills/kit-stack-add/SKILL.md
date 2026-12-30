@@ -1,6 +1,6 @@
 ---
 name: kit-stack-add
-description: "Add a stack pack to the kit repository: confirm a pack is the right asset and none exists, gather official sources first, scaffold it, write Detect, Conventions, Verify, Pitfalls, and dated Version Notes with the sources that keep it current, then render and validate. Use when an owned surface uses a language, framework, or infrastructure tool the kit has no pack for."
+description: "Add a stack pack to the kit repository: confirm a pack is the right asset and none exists, gather official sources first, scaffold it, write only what a capable model gets wrong or cannot know, with dated Version Notes and the sources that keep it current, then render and validate. Use when an owned surface uses a language, framework, or infrastructure tool the kit has no pack for."
 category: kit
 scope: kit-repo
 volatility: evolving
@@ -28,7 +28,7 @@ reviewed: 2026-10-09
 3. Record the current stable version, the oldest supported version, and the date checked.
 4. Scaffold: `agentkit.py new stack <id> --kind <kind>`.
 5. Write frontmatter per «Frontmatter» in stack-spec.md: narrow `applies_to` globs, `related` ids, `volatility: volatile`, and every URL used in `sources`.
-6. Write `Detect`, `Conventions`, `Verify`, `Pitfalls`, and `Version Notes` per «Body Shape» and «Rules» in stack-spec.md. Each version-sensitive line carries its month and source in the form «Body Shape» shows for `Version Notes`.
+6. Write the sections of «Body Shape» in stack-spec.md that have something to say, holding every line to «Rules» there; delete the others. Each version-sensitive line carries its month and source in the form «Body Shape» shows for `Version Notes`.
 7. Add an Unreleased entry per «Changelog Format» in [versioning.md](../../wiki/evolution/versioning.md).
 8. Run `agentkit.py sync` to render the path-scoped rules, then `agentkit.py check`; fix every error, including line-budget overruns.
 

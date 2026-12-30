@@ -13,7 +13,7 @@ description: "Settle the open decisions behind a request, plan, or design with t
 ## Do Not Use When
 - One question settles it → ask that question directly, with options and a recommendation.
 - Every open point has a conventional default → proceed per «Stop, Pause, or Proceed».
-- Writing down what was settled → `requirements-spec-write` for requirements, `adr-write` for a design decision, `task-plan-write` for a plan.
+- Writing down what was settled → `requirements-spec-write` for requirements, «Decision Records» in [documentation.md](.ai/kit/core/wiki/workflows/documentation.md) for a design decision, [planning.md](.ai/kit/core/wiki/workflows/planning.md) for a plan.
 
 ## Inputs
 - The request, plan, or design, and any linked issue, spec, or decision record.

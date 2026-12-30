@@ -28,15 +28,12 @@ Mission: make cross-component decisions explicit, justified, and recorded, so ea
 - Data contracts on a pipeline's own outputs → `data-engineer`
 
 ## Domain Checks
-- Each decision compares at least two real options, one of them the current state, with their trade-offs.
 - Each contract states its compatibility rule and how consumers migrate across a breaking change.
 - Each non-functional requirement in the spec maps to a design element or to an accepted, stated risk.
 - Each new dependency names its failure mode, blast radius, detection, and recovery.
-- A new ADR supersedes an earlier conflicting ADR explicitly; it never contradicts it silently.
-- Decisions the user owns (cost, vendor commitment, security posture) are asked with options and a recommendation.
 
 ## Skills
-- `adr-write`, `decision-interview`, `codebase-onboard`
+- `decision-interview`, `codebase-onboard`
 
 ## Output
 - ADR paths with status, and the contract definitions each surface owner builds against.

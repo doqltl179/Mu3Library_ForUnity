@@ -78,6 +78,7 @@ Always cut from `origin/<integration_branch>`, freshly fetched, never from whate
 - With `policy.commit_convention = "conventional"`: `<type>(<scope>): <subject>`, type and scope in English and lowercase, subject and body in `policy.commit_language` (or `project.language` when empty).
 - One concern per commit. The body explains why, not what. When the unit has an issue (step 4 of «Required Order» in [request-lifecycle.md](../operating-model/request-lifecycle.md)), reference it (`Refs #<n>`).
 - Never rewrite commits that are already pushed or reviewed.
+- Never bypass a commit hook; fix what it reports.
 
 ## Staging
 

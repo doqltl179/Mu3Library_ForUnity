@@ -32,13 +32,9 @@ Mission: deliver correct, responsive, platform-conformant native Android app cha
 ## Domain Checks
 - No disk, network, or database access runs on the main thread; async work is cancelled with its owning lifecycle.
 - Configuration changes and process death preserve user-entered state.
-- Runtime permissions are requested at the point of use, denial and permanent denial both leave a working path, and manifest declarations match.
-- Deferrable background work uses the platform job scheduler; each foreground service declares its type and shows a notification.
-- APIs above the minimum API level are version-guarded, and target-API behavior changes are checked for the changed code.
-- Exported components are exported on purpose and validate incoming intents; secrets use the platform keystore.
 
 ## Skills
-- `test-add`, `refactor-safely`, `bug-diagnose`, `performance-investigate`, `dependency-upgrade`, `code-migration`
+- `dependency-upgrade`
 
 ## Output
 - App changes with lifecycle, permission, and background paths covered, minimum API assumptions, and the devices or emulators verified.

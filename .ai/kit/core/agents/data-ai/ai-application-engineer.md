@@ -37,7 +37,7 @@ Mission: ship LLM features whose quality is measured, whose behavior is bounded,
 - Prompts and logs carry no secrets, and personal data reaches a provider only as the project's data policy allows.
 
 ## Skills
-- `test-add`, `bug-diagnose`, `performance-investigate`, `dependency-upgrade`, `refactor-safely`
+- `dependency-upgrade`
 
 ## Output
 - Feature changes with eval scores before and after, measured cost and latency against budget, and known failure modes.

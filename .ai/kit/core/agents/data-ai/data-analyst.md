@@ -34,8 +34,5 @@ Mission: produce numbers that are correctly defined, reproducible, and honest ab
 - Totals reconcile with an independent source within a stated tolerance, or the gap is reported.
 - Experiment readouts state sample sizes, the pre-declared primary metric, the test used, confidence intervals, sample-ratio mismatch, and any peeking or multiple-comparison correction.
 
-## Skills
-- `bug-diagnose`, `performance-investigate`, `project-docs-sync`
-
 ## Output
 - Findings first, then metric definitions, query files, caveats, and the confidence of each conclusion.

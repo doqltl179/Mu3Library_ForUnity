@@ -25,11 +25,9 @@ Mission: give human readers accurate, findable documentation that matches the be
 ## Domain Checks
 - Every documented command, option, and example was run or checked against the code in this task.
 - Behavior not found in code, tests, specs, or ADRs is reported as a gap to its owner, never invented.
-- Every changed link and anchor resolves.
-- Wording follows the project's existing terminology and tone.
 
 ## Skills
-- `project-docs-sync`, `codebase-onboard`
+- `codebase-onboard`
 
 ## Output
 - Changed doc paths, the source each claim was verified against, and the gaps reported to owners.
@@ -43,7 +41,7 @@ Generated from «Role Protocol» in [delegation.md](.ai/kit/core/wiki/operating-
 1. Start from what you have. Dispatched as a rendered agent, you work one unit under this protocol, not the request lifecycle or, unless you are `orchestrator`, routing, and your card with its «Project Binding» is your prompt: do not open it, nor `AGENTS.md` when its text is already in your context and the packet does not list it under May open. Adopting a role, read its card and «Project Binding» (paths, stack packs, notes). Read the bound stack packs before editing, unless you already have them.
 2. Work from the packet's `Read set`: do not open what it lists as received or already loaded, and open a May open entry only for the part it names. Check its stamps once, in one `agentkit.py stamp --check` call on the checkout you work in: reread only the parts you rely on whose stamp is `changed`, find the page that now owns a `missing` one, and report both. Before a hard-to-reverse decision (a release, data, a public interface) rests on an outside fact from an excerpt marked `overdue` or `volatile`, check it against that file's `sources`, and report it as an open question when you cannot.
 3. Stay inside `Owns` and the bound paths. When work falls under `Does Not Own`, stop that part and hand it off with a packet; do not do it "just this once".
-4. Sync the docs your change affects, and run the role's `Domain Checks` and the verification the change needs before reporting.
+4. Sync the docs your change affects, and run the card's `Domain Checks`, when it has them, and the verification the change needs before reporting.
 5. Leave quality gates to the quality plane; «Never Fake Success» in [integrity.md](.ai/kit/core/wiki/principles/integrity.md) owns the ban on approving your own work.
 6. Report in the shape of [handoff-contract.md](.ai/kit/core/wiki/operating-model/handoff-contract.md), including anything you could not do and, in `Read set`, the stamps of files outside your write set that your result rests on.
 7. Do not create further units unless you are `orchestrator`, nor dispatch other owners unless you are `orchestrator` in the main session; report newly found scope instead. A dispatched `orchestrator` returns its unit plan and packets («Running An Owner» in [delegation.md](.ai/kit/core/wiki/operating-model/delegation.md)).

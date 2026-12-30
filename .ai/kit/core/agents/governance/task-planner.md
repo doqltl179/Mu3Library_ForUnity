@@ -27,13 +27,8 @@ Mission: keep an accurate, durable plan record so any fresh session can resume t
 
 ## Domain Checks
 - Every unit in the plan matches the decided unit list: same owner, write scope, dependencies, and gate.
-- A unit is marked done only with its verification command and result, or its reviewer disposition, cited.
-- Open, blocked, and deferred units each state the reason and what unblocks them.
 - Plan text contains no secrets, credentials, or personal data.
 - Edits stay inside `.ai/tasks/`; when the plan disagrees with reality, report the gap to `orchestrator` instead of re-planning.
-
-## Skills
-- `task-plan-write`
 
 ## Output
 - The plan file path and a status summary: units by state, blockers, and the next action.

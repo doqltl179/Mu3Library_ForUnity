@@ -13,7 +13,7 @@ description: "Work out what a new version of an imported outside document asks o
 ## Do Not Use When
 - The new version is not in the repository yet → `document-import` first.
 - The repository holds only one version of the document → `requirements-spec-write`; there is nothing to compare.
-- The project's own behavior changed and its docs must follow → `project-docs-sync`.
+- The project's own behavior changed and its docs must follow → «Doc Sync Rule» in [documentation.md](.ai/kit/core/wiki/workflows/documentation.md).
 - The work items are settled and need units and owners → `work-decompose`.
 
 ## Inputs

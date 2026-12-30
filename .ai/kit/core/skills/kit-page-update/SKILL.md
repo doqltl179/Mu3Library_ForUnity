@@ -28,7 +28,7 @@ reviewed: 2026-10-09
    - invariant: hand the proposed edit to `role-governor` and apply it only after a `continue` verdict;
    - policy: confirm the decision came from the user or team, and record it on the page;
    - fact: cite the source with its date, and keep the page `volatile` with that URL in `sources`;
-   - scaffold: tag the rule `[scaffold]`.
+   - scaffold: tag the rule per «Rule Types».
 3. Edit per [page-spec.md](../../wiki/authoring/page-spec.md) and [agent-first-writing.md](../../wiki/principles/agent-first-writing.md). If the `owns` line changes, confirm no other page now claims the same question.
 4. When the edit renames a file or a section heading, `rg` the old name and update every link and «…» citation in the same change.
 5. `rg` for links to the changed section from skills, agent cards, and stack packs; update any whose steps or boundaries no longer match the rule.

@@ -75,7 +75,7 @@ Why: a duplicated fact drifts, because only one copy gets fixed, and an agent th
 | fact | External and time-sensitive: versions, tool formats, vendor behavior | Freshness review; the page is `volatility: volatile` and lists `sources` |
 | scaffold | Compensates for a current model limitation | Model upgrades; see [model-calibration.md](../evolution/model-calibration.md) |
 
-Tag a scaffold rule inline with `[scaffold]` so it can be found and retested. Other types are not tagged.
+Tag a scaffold rule inline with `[scaffold]` so it can be found and retested, except the lines that «Scaffold Rules» in [model-calibration.md](../evolution/model-calibration.md) exempts. Other types are not tagged.
 
 ## Duplication Smells
 

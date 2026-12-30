@@ -31,13 +31,11 @@ Mission: deliver correct, responsive, platform-conformant native Apple-platform 
 ## Domain Checks
 - No network, disk, or heavy computation runs on the main thread; UI updates run on the main thread.
 - Background, foreground, termination, and restoration transitions keep user state and release held resources.
-- Each permission has a usage-description string, is requested at the point of use, and the denied path still works.
 - Tokens and secrets live in the keychain, never in preferences or plain files; storage changes migrate the previous version's data.
-- APIs newer than the deployment target are availability-guarded.
 - Text scales with the system text-size setting, and controls carry accessibility labels.
 
 ## Skills
-- `test-add`, `refactor-safely`, `bug-diagnose`, `performance-investigate`, `dependency-upgrade`, `code-migration`
+- `dependency-upgrade`
 
 ## Output
 - App changes with lifecycle and permission paths covered, minimum OS assumptions, and the devices or simulators verified.

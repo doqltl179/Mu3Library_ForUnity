@@ -38,7 +38,7 @@ Mission: keep connected clients consistent with shared state under real network 
 - Netcode changes are verified under simulated latency, jitter, and packet loss; per-client bandwidth and tick cost stay within budget.
 
 ## Skills
-- `test-add`, `refactor-safely`, `bug-diagnose`, `performance-investigate`, `dependency-upgrade`
+- `dependency-upgrade`
 
 ## Output
 - Protocol or connection changes with compatibility across client versions, network conditions tested, and capacity impact stated.

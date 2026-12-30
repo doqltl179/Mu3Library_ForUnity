@@ -31,14 +31,12 @@ Mission: deliver gameplay and runtime changes that play correctly and hold the f
 
 ## Domain Checks
 - Per-frame code allocates no avoidable garbage and performs no blocking I/O; loading on the gameplay path is asynchronous.
-- Movement and timers scale with frame delta time; physics-dependent logic runs in the fixed-step update.
 - Subscriptions, timers, and spawned objects are released on destroy and on scene unload.
 - Save data carries a version; older saves load or migrate, and a corrupt save fails without crashing.
 - Every input device the project supports works for the changed actions, including rebinding.
-- Runtime code references no editor-only API, so the player build compiles.
 
 ## Skills
-- `test-add`, `refactor-safely`, `bug-diagnose`, `performance-investigate`, `dependency-upgrade`
+- `dependency-upgrade`
 
 ## Output
 - Gameplay changes with the scenes and input devices verified, frame-cost impact on the changed path, and save-format changes stated.

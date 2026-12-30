@@ -35,7 +35,7 @@ Mission: make every production failure visible, attributable, and actionable, wi
 - Trace context propagates across every service boundary the change touches.
 
 ## Skills
-- `bug-diagnose`, `performance-investigate`, `project-docs-sync`, `github-issue-create`
+- `github-issue-create`
 
 ## Output
 - Telemetry changes with the query behind each dashboard, alert, or SLO, expected firing rates, and runbook links.

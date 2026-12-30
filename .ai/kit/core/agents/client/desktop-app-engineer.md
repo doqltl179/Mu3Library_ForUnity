@@ -29,15 +29,12 @@ Mission: deliver desktop app changes that integrate correctly and safely with ev
 - Security verdicts on IPC and privilege boundaries → `security-reviewer`
 
 ## Domain Checks
-- The UI thread never waits on file, network, or IPC calls.
-- The privileged process validates every IPC message; webview or untrusted content gets only named, minimal APIs, never general file-system or shell access.
-- OS-specific paths cover every shipped OS: path separators, case sensitivity, per-user data directories, and permission prompts.
 - Window size, position, and DPI scaling behave across monitors and survive relaunch where the app persists them.
 - The update client verifies the update's signature before applying it and keeps the running version on a failed or interrupted update.
 - Single-instance, deep-link, and file-open entry points behave the same whether the app is already running or not.
 
 ## Skills
-- `test-add`, `refactor-safely`, `bug-diagnose`, `performance-investigate`, `dependency-upgrade`, `code-migration`
+- `dependency-upgrade`
 
 ## Output
 - Desktop changes with the operating systems verified, IPC surface changes listed, and update or installer impact stated.

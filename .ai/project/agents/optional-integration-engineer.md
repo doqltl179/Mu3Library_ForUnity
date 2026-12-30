@@ -28,7 +28,7 @@ Mission: keep every optional package integration compiling and behaving the same
 - No hard assembly reference to an optional package is added outside a gate.
 
 ## Skills
-- `asmdef-triage`, `test-add`, `dependency-upgrade`
+- `asmdef-triage`, `dependency-upgrade`
 
 ## Output
 - The gated change with the define states compiled and the behavior with the package absent stated.

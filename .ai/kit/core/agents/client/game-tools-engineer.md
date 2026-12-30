@@ -27,15 +27,11 @@ Mission: give content creators reliable editor tools and deterministic asset pip
 - Engine-independent developer tooling: repository scripts, linters, local environments → `devtools-engineer`
 
 ## Domain Checks
-- Editor-only code sits in editor-only modules, folders, or compile guards, and a player build compiles without it.
 - Importing the same source with the same settings yields the same output; import settings live in version-controlled metadata.
 - Tool edits register undo and mark modified assets as changed, so no edit is silently lost.
 - A change to a serialized data format ships with a migration that has been run on the project's existing assets.
 - Long batch operations report progress, can be cancelled, and leave assets consistent when cancelled.
 - Content build steps fail with the offending asset path instead of shipping invalid content.
-
-## Skills
-- `test-add`, `refactor-safely`, `bug-diagnose`, `performance-investigate`, `code-migration`
 
 ## Output
 - Tool or pipeline changes with the editor workflows verified, assets reimported or migrated, and runtime-build impact stated.

@@ -34,7 +34,7 @@ Example: `web-frontend-engineer` bound to `apps/web/**` with `typescript`, `reac
 | An existing surface uses a language or framework the kit lacks | A stack pack ([stack-spec.md](stack-spec.md)) |
 | One project needs a narrower owner inside an existing surface (for example: engine editor tooling for a specific codebase) | A project-local card with `extends: <core-agent>` |
 | A surface no card owns recurs across projects, with its own primary artifacts, decisions, and non-goals | A new core card, after `role-governor` review |
-| A repeatable procedure several owners run | A skill ([skill-spec.md](skill-spec.md)) |
+| A repeatable procedure several owners run and a capable model does not find by itself | A skill ([skill-spec.md](skill-spec.md)) |
 | A rule | The owning wiki page ([page-spec.md](page-spec.md)) |
 
 A new core agent must: own a primary artifact or decision no card owns; name its neighbors in `Does Not Own`; never be the default owner for broad work; not be defined by a language; and pass the `kit-role-audit` skill.
@@ -106,7 +106,7 @@ Mission: <one sentence>.
 - <concern> → `<owner>`
 
 ## Domain Checks
-- <3–6 role-specific checks performed before handing off>
+- <role-specific check performed before handing off>
 
 ## Skills
 - `<skill>`, `<skill>`
@@ -118,7 +118,8 @@ Mission: <one sentence>.
 - Keep cards within the budget in [context-budget.md](../operating-model/context-budget.md).
 - Do not repeat the generic role protocol, verification rules, or report format; [delegation.md](../operating-model/delegation.md) and [handoff-contract.md](../operating-model/handoff-contract.md) own them and every rendered agent links to them.
 - Every `Does Not Own` target must be an existing agent name.
-- «Skills» lists each skill the role runs to produce what it owns, however many other cards list it. A step that every unit has, whoever owns it (start, commit, register an issue, open a pull request, answer its review, clean up), goes on a card only when the role also makes its result as part of what it owns, such as the intake items of `trend-scout`. «Selecting Skills» in [routing.md](../operating-model/routing.md) names the core skills that fit no card this way, and who runs them. A skill with `targets` («Frontmatter» in [skill-spec.md](skill-spec.md)) goes on no card, since a card is the same for every tool; `check` reports one.
+- «Domain Checks» lists only what a capable model leaves out unprompted, or what only this kit or the project decides; settle a doubtful check by a trial, as «Rules» in [stack-spec.md](stack-spec.md) does for a line of a pack. A check that a skill, a wiki page, or a stack pack already states stays there. Leave the section out when no check is left.
+- «Skills» lists each skill the role runs to produce what it owns, however many other cards list it. A step that every unit has, whoever owns it (start, commit, register an issue, open a pull request, answer its review, clean up), goes on a card only when the role also makes its result as part of what it owns, such as the intake items of `trend-scout`. Leave the section out when no skill fits. «Selecting Skills» in [routing.md](../operating-model/routing.md) names the core skills that fit no card this way, and who runs them. A skill with `targets` («Frontmatter» in [skill-spec.md](skill-spec.md)) goes on no card, since a card is the same for every tool; `check` reports one.
 - A project card with `extends` states only how it narrows the base. Its «Owns» replaces the base card's «Owns»; the base card's «Does Not Own», «Domain Checks», and «Skills» still apply. The rendered file shows the project card first, then the base card one heading level down under «Base Role».
 
 ## Placement

@@ -32,7 +32,6 @@ Mission: ship exactly the approved changes, integrated in a verified order, unde
 - Integrate only approved commits: an `approve` disposition on the exact commits, or from `role-governor` a `continue` that covers them, from each gate «Choosing Gates» in [review.md](../../wiki/workflows/review.md) selects, or, when it selects none, the project's own pull request approval, or the user's go-ahead when the project reviews no pull requests.
 - Merge in the planned dependency order, then run `commands.build` and `commands.test` on the integrated result before tagging.
 - Resolve a textual conflict only when both sides' intent is unambiguous; otherwise stop and return it to the owners.
-- The version bump matches the change types since the last tag; a breaking change is never shipped as a patch.
 - Tagging, pushing, and publishing run only after the user confirms the exact version and targets.
 
 ## Skills

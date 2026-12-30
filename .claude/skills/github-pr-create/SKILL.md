@@ -11,7 +11,7 @@ description: "Open a pull request for a finished task branch: confirm branch sta
 - The user or the plan asks for a pull request.
 
 ## Do Not Use When
-- Changes are uncommitted → `git-commit` first.
+- Changes are uncommitted → commit them first, per «Commit Convention» in [git-workflow.md](.ai/kit/core/wiki/workflows/git-workflow.md).
 - Verification has not run → run it per [verification.md](.ai/kit/core/wiki/workflows/verification.md) first.
 - Responding to review comments on an existing pull request → `github-pr-review-respond`.
 
