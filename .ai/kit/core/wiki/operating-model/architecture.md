@@ -54,7 +54,7 @@ This gives fine-grained specialists (for example a Next.js frontend engineer, a 
 | Wiki page | What must be true (rules, policies) | [page-spec.md](../authoring/page-spec.md) |
 | Agent card | Who owns an artifact or decision | [agent-spec.md](../authoring/agent-spec.md) |
 | Skill | How to do a task, step by step | [skill-spec.md](../authoring/skill-spec.md) |
-| Stack pack | How a language or framework is used correctly | [stack-spec.md](../authoring/stack-spec.md) |
+| Stack pack | What a capable model gets wrong or cannot know about a language, framework, or infrastructure tool | [stack-spec.md](../authoring/stack-spec.md) |
 
 ## Enforcement
 

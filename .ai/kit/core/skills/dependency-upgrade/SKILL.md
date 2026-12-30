@@ -13,7 +13,7 @@ reviewed: 2026-10-09
 - A security advisory, end of support, or needed feature requires an upgrade.
 
 ## Do Not Use When
-- Replacing one library with a different one → `code-migration`.
+- Replacing one library with a different one → «Dependencies» in [code-changes.md](../../wiki/workflows/code-changes.md); it needs the user's approval.
 - Updating the kit itself → `kit-update`.
 - CI broke after someone else's upgrade → `ci-failure-triage`, which uses steps 2 and 6 to 8 here for the fix.
 
@@ -32,7 +32,7 @@ reviewed: 2026-10-09
 7. Run `commands.install`, apply the migration-guide steps, then search for the removed and deprecated APIs from step 2 with `rg`.
 8. Fix breakages by adapting code to the new version, per «Never Fake Success» in integrity.md; deprecation warnings count as breakages to fix or register. When the upgrade changes this project's own public interface, follow «Compatibility» in code-changes.md.
 9. Verify per «Verification By Change Type» in [verification.md](../../wiki/workflows/verification.md); include `commands.e2e` when the dependency affects runtime behavior.
-10. Commit the manifest, lockfile, and code fixes together with `git-commit`.
+10. Commit the manifest, lockfile, and code fixes together.
 11. Update docs that state versions or requirements per «Doc Sync Rule» in [documentation.md](../../wiki/workflows/documentation.md), and add a changelog entry when the project keeps a changelog per «Changelog» on the same page.
 
 ## Output

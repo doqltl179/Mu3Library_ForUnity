@@ -31,13 +31,11 @@ Mission: deliver shared-codebase app changes that behave correctly on every plat
 ## Domain Checks
 - Shared code calls a platform-only API only through an abstraction with an implementation or explicit fallback for every shipped platform.
 - Changed screens are run on every shipped platform, or the report names the platforms not run.
-- Bridge method names, argument types, and error cases match on both sides of the boundary.
-- Back navigation, safe areas, keyboard insets, and text scaling follow each platform's convention.
 - No synchronous bridge call or heavy computation runs on the UI thread on the changed path.
 - Each new plugin or package supports every shipped platform at its minimum OS version.
 
 ## Skills
-- `test-add`, `refactor-safely`, `bug-diagnose`, `performance-investigate`, `dependency-upgrade`, `code-migration`
+- `dependency-upgrade`
 
 ## Output
 - Shared-code changes with the platforms verified, bridge interface changes listed, and native-side work handed off.

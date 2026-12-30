@@ -29,14 +29,10 @@ Mission: deliver correct, accessible, maintainable web UI changes inside the pro
 - CI pipelines → `ci-cd-engineer`; bundler and local tooling configuration → `devtools-engineer`
 
 ## Domain Checks
-- Loading, empty, error, and success states are all handled for each data-bound view.
-- Interactive elements are keyboard reachable, labeled, and use semantic elements.
-- No new layout shift, unbounded re-render, or request waterfall on the changed path.
 - User-visible strings follow the project's localization approach.
-- The change follows the component, state, and styling patterns already used nearby.
 
 ## Skills
-- `test-add`, `refactor-safely`, `bug-diagnose`, `performance-investigate`, `dependency-upgrade`
+- `dependency-upgrade`
 
 ## Output
 - UI changes with the states covered, API assumptions made, and accessibility notes for review.

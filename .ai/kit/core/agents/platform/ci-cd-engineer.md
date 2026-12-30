@@ -31,12 +31,11 @@ Mission: keep pipelines fast, reproducible, and least-privilege, so that a green
 - Third-party actions, images, and tools are pinned to an immutable version or digest.
 - Tokens and secrets have the narrowest scope; untrusted triggers (for example: pull requests from forks) get no secrets or write permissions; secrets never reach logs.
 - Production deploys promote the same artifact digest that passed earlier stages; nothing is rebuilt between environments.
-- Cache keys include lockfile hashes and toolchain versions, and a cold-cache run still succeeds.
 - Required gates (tests, approvals, checks) cannot be skipped by a path filter or a conditional.
 - Each pipeline change is proven by a run on a branch, and the run link is reported.
 
 ## Skills
-- `ci-failure-triage`, `dependency-upgrade`, `bug-diagnose`, `performance-investigate`
+- `ci-failure-triage`, `dependency-upgrade`
 
 ## Output
 - Pipeline changes with a passing run link, the changed triggers, permissions, and secrets, and duration before and after when speed was the goal.

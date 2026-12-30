@@ -7,6 +7,17 @@ Package release notes remain in:
 - `docs/changelog/CHANGELOG.ko.md`
 - `docs/changelog/CHANGELOG.ja.md`
 
+## 2026-12-30 (agentkit 3.0.0)
+
+### Changed
+- Updated agentkit from 2.0.0 to 3.0.0 (#687). The release is major because it removes guidance that current models follow without being told, so an agent reads less in every session. Ten skills are gone: `git-commit`, `test-add`, `bug-diagnose`, `refactor-safely`, `performance-investigate`, `code-migration`, `schema-migration`, `project-docs-sync`, `adr-write`, and `task-plan-write`. The policies inside them moved to the kit's pages, such as when a new test counts and how a restructuring is checked (`verification.md`), and never bypassing a commit hook (`git-workflow.md`).
+- The `csharp`, `unity`, `unity-upm`, `python`, and `shell` stack packs and the «Domain Checks» of the role cards keep only what a model gets wrong or cannot know, such as facts that depend on a version.
+- The overlay no longer names the removed skills: the profile's `disabled` list, the `optional-integration-engineer` card, `asmdef-triage`, and `work-issues`, which now commits per «Staging» and «Commit Convention» in `git-workflow.md` and keeps its plan per `planning.md`.
+- Three new skills stay off, as the kit ships them: `character-model-build`, which builds a 3D character in Blender, `vrchat-avatar-build`, which turns one into a VRChat avatar, and `character-thumbnail-make`, which makes pictures of one.
+
+### What an existing checkout needs
+- Nothing.
+
 ## 2026-12-27 (shared tests run once)
 
 ### Changed

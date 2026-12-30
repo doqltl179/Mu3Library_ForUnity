@@ -11,7 +11,7 @@ description: "Diagnose a failing CI run: fetch the failed logs, classify the fai
 - A check is suspected to be flaky.
 
 ## Do Not Use When
-- The failure already reproduces locally as a code defect → `bug-diagnose`.
+- The failure already reproduces locally as a code defect → fix it in its unit; no pipeline question is left.
 - Changing pipeline configuration is the task itself → the owner chosen per «Selection Procedure» in [routing.md](.ai/kit/core/wiki/operating-model/routing.md).
 - You are making the upgrade that broke the build, and it also breaks locally → `dependency-upgrade`, which fixes it in the same unit. An upgrade someone else made stays here.
 
@@ -36,7 +36,7 @@ description: "Diagnose a failing CI run: fetch the failed logs, classify the fai
 
    Then reproduce locally at that commit with the profile command matching the failing step (`commands.build`, `commands.test`, `commands.lint`, `commands.format`, `commands.typecheck`, or `commands.e2e`), using the runtime version, environment variables, and flags from the workflow file. When no matching key is set, report the gap instead of guessing a command.
 6. Act on the class:
-   - Code defect: fix it in the owning unit with `bug-diagnose` and `test-add`.
+   - Code defect: fix it in the owning unit, with the regression test «Verification By Change Type» in [verification.md](.ai/kit/core/wiki/workflows/verification.md) asks for.
    - Dependency upgrade: the owner of the code that breaks fixes it with steps 2, 7, and 8 of `dependency-upgrade`, and step 6 there when the version constraint or the lockfile must change, in the unit that makes the upgrade, or in a unit of its own when that one merged or no unit made it. On an open pull request someone else opened, push the fix per step 11 of `github-pr-review-respond`; when you may not push to its branch, propose the fix in a comment there.
    - Test flake: collect the evidence in step 7, then hand to `test-automation-engineer`.
    - Environment or configuration: hand to `ci-cd-engineer`.

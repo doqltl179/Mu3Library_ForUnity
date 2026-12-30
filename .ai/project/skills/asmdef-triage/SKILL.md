@@ -14,7 +14,7 @@ reviewed: 2026-11-20
 - Someone proposes an `.asmdef` edit, or asks whether one is needed.
 
 ## Do Not Use When
-- The failure is not about assemblies → `bug-diagnose`.
+- The failure is not about assemblies → diagnose and fix it as an ordinary defect.
 - Upgrading the optional package itself → `dependency-upgrade`.
 
 ## Inputs

@@ -13,7 +13,7 @@ description: "Import a document that is maintained outside the repository, such 
 ## Do Not Use When
 - The copy is already up to date and the question is what changed in it → `document-change-analyze`.
 - The project writes the requirements itself → `requirements-spec-write`.
-- The project's own behavior changed and its docs must follow → `project-docs-sync`.
+- The project's own behavior changed and its docs must follow → «Doc Sync Rule» in [documentation.md](.ai/kit/core/wiki/workflows/documentation.md).
 - The product or a build loads the sheet as data, such as balance values or UI strings → the owner of the code that loads it.
 - The material is guidance for agents rather than input to the product → `kit-external-adapt` for the kit, `kit-page-add` for the project wiki.
 
@@ -34,7 +34,7 @@ description: "Import a document that is maintained outside the repository, such 
 7. Check the result and the original per «Exposure», and ask the user what it requires. Nothing enters the repository before they answered.
 8. Write the copy: the header, then the converter's output unchanged, and its images in their subfolder.
 9. For an update, run `git diff --stat -- <copy>`. When nearly every line changed although the author describes a small change, the held version was not made by the command in its header: treat it as another converter in step 3. When step 3 already led to this import, skip this check. For a first import, add the copy to the folder's index when the project keeps one.
-10. Commit with `git-commit` the copy, its images, and its index entry, and nothing else, so that a later comparison holds only the author's changes. Then delete the work folder of step 5, which holds the original.
+10. Commit the copy, its images, and its index entry, and nothing else, so that a later comparison holds only the author's changes. Then delete the work folder of step 5, which holds the original.
 
 ## Output
 - The copy's path, its previous and new version, the converter used, and the gaps.

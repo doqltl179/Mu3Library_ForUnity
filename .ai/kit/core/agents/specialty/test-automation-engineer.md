@@ -36,7 +36,7 @@ Mission: make the test suite trustworthy: deterministic, fast enough to run on e
 - External services are stubbed at the boundary except in suites designated as live, and suite runtime before and after is reported.
 
 ## Skills
-- `test-add`, `ci-failure-triage`, `bug-diagnose`, `refactor-safely`, `github-issue-create`
+- `ci-failure-triage`, `github-issue-create`
 
 ## Output
 - Suite or harness changes with the pass rate over repeated runs, the runtime delta, and the quarantined or repaired tests.

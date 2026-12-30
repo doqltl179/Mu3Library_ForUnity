@@ -23,6 +23,8 @@ Commands come from `commands.*` in the profile (shown in `AGENTS.md` «This Proj
 |---|---|
 | Code logic | `commands.typecheck` (if set), `commands.lint`, and the tests covering the changed code via `commands.test` |
 | Bug fix | A regression test that fails before the fix and passes after it |
+| New test, whatever it is for | Seen failing once for the expected reason: without the change (set it aside per «Setting Changes Aside» in [git-workflow.md](git-workflow.md)), or, for behavior that already exists, with the code under test broken on purpose. Its expected value comes from the spec or a worked example, not from the code's own calculation; a test that pins what the code does now takes it from the recorded output. Behavior that must hold for every input of a space too large to list (a round trip, an invariant, a result that ignores order) also gets a property-based test with a fixed seed |
+| Restructuring without a behavior change | The existing tests pass with no assertion changed; behavior they do not cover is compared between the old and the new code on the same inputs, or pinned first by tests of what the code does now |
 | Public interface or data format | Tests of every consumer in the repository, plus a compatibility note |
 | UI | Component or end-to-end tests where they exist, plus each changed state reached in the running app (`commands.run` or `commands.e2e`) with a screenshot, recording, or captured output of it; when the app cannot run here, the states checked and how, per «When Verification Cannot Run» |
 | Build, CI, or tooling config | Run the affected command or pipeline step locally where possible |

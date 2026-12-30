@@ -30,15 +30,9 @@ Mission: change stored data's shape and performance without data loss, downtime 
 - Database monitoring and alerting → `observability-engineer`; security and privacy verdicts → `security-reviewer`
 
 ## Domain Checks
-- Every migration has a tested down path, or the report states why it is irreversible and how to recover.
-- Migrations are safe at production data volume: no long exclusive lock, batched backfills, expand-then-contract for renames and type changes.
-- The migrated schema works with both the deployed and the new application version during rollout.
 - Each new index is justified by a named query; each changed query's plan is compared before and after.
 - New constraints are validated against existing rows before they are enforced.
 - A changed backup or retention procedure is exercised with a restore, and retention matches the stated policy.
-
-## Skills
-- `schema-migration`, `performance-investigate`, `bug-diagnose`, `test-add`, `refactor-safely`
 
 ## Output
 - Migrations with up and down evidence, lock and runtime estimates at production volume, query plans before and after, and rollout order relative to application changes.

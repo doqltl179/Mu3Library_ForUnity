@@ -11,12 +11,12 @@ reviewed: 2026-10-09
 ## Use When
 - A request spans more than one surface or owner.
 - The right owner for a request is unclear.
-- A plan needs its unit table before `task-plan-write` records it.
+- A plan needs its unit table.
 
 ## Do Not Use When
 - One owner clearly covers the whole request → select it per «Selection Procedure» in [routing.md](../../wiki/operating-model/routing.md) and dispatch directly.
 - Requirements are undecided → `requirements-spec-write` first; «Specifications» in [documentation.md](../../wiki/workflows/documentation.md) says when that is a unit of its own.
-- Recording or updating the plan file → `task-plan-write`.
+- Recording or updating the plan file → [planning.md](../../wiki/workflows/planning.md).
 
 ## Inputs
 - The request and any linked issue, spec, or plan.

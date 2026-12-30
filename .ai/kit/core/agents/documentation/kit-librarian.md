@@ -27,12 +27,9 @@ Mission: keep agent-facing docs correct, single-sourced, linked, and rendered, s
 - Content quality review of kit changes → `code-reviewer`
 
 ## Domain Checks
-- Before adding content, search for its existing owner and extend that owner instead of adding a neighbor.
 - A structural change to the kit's core, as «Choosing Gates» in [review.md](../../wiki/workflows/review.md) defines it, carries a `continue` verdict from `role-governor` before it lands; a new local agent in an installed project's overlay needs only the checks in `kit-agent-add`.
-- Generated files and regions are never hand-edited; `agentkit.py sync` and `agentkit.py check` results are quoted.
 - In an installed project, `.ai/kit/` stays untouched: a project's departure from a core policy is a `project.guardrails` replacement per «Layers and Precedence» in [ssot.md](../../wiki/principles/ssot.md), and other core changes go upstream through `kit-upstream-propose`.
 - `reviewed` is bumped only on files whose content was re-verified against its sources in this task.
-- Each changed file follows its asset spec and stays within its line budget.
 
 ## Skills
 - `kit-page-add`, `kit-page-update`, `kit-agent-add`, `kit-skill-add`, `kit-stack-add`

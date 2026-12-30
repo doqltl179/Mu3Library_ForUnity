@@ -29,15 +29,13 @@ Mission: deliver idempotent, tested data pipelines whose outputs downstream cons
 - Alert routing and SLOs for pipeline runs → `observability-engineer`
 
 ## Domain Checks
-- Re-running a changed step for the same partition or window yields the same output, with no duplicates or gaps.
 - Backfill and late-arriving-data behavior is defined, and a backfill of at least one historical partition was run or dry-run.
 - Output schema changes are additive, or every downstream consumer is listed and migrated in the same unit.
 - Each changed output has quality checks (for example: row count, null rate, uniqueness, freshness) that fail the run on breach.
 - Personal data columns are masked, hashed, or excluded before landing in shared layers.
-- Incremental models filter on partition or watermark keys; no full scan replaces an existing incremental path.
 
 ## Skills
-- `schema-migration`, `test-add`, `bug-diagnose`, `performance-investigate`, `refactor-safely`, `dependency-upgrade`
+- `dependency-upgrade`
 
 ## Output
 - Pipeline changes with affected lineage (upstream sources, downstream consumers), the backfill plan, and quality-check results.

@@ -16,7 +16,6 @@ Human-facing project docs: README, guides, API references, changelog, specificat
 
 ## Route Away When
 
-- the steps of syncing docs after a change: the `project-docs-sync` skill,
 - the steps of importing an outside document and of comparing its versions: the `document-import` and `document-change-analyze` skills,
 - release-time changelog finalization: [release.md](release.md).
 
@@ -45,9 +44,10 @@ Human-facing project docs: README, guides, API references, changelog, specificat
 
 ## Decision Records
 
+- Record a decision that is costly to reverse, was chosen among real alternatives, and would surprise a later reader without its reason. State any other decision in the commit or pull request body.
 - With `docs.adr_dir` empty, the project keeps no decision records: state the decision with its context, options with trade-offs, and consequences in the unit's issue or pull request body, or in its merge commit body with `hosting.platform = "none"`.
 - Architecture decisions live in `docs.adr_dir` as `NNNN-<kebab-title>.md`, numbered sequentially.
-- Each record states context, options with trade-offs, decision, consequences, and status: `proposed`, `accepted`, `superseded by NNNN`, or `deprecated`.
+- Each record states context, options with trade-offs, decision, consequences, and status: `proposed` until the decision's owner accepts it, `accepted`, `superseded by NNNN`, or `deprecated`.
 - Never rewrite an accepted record; write a new one that supersedes it and update the old record's status line only.
 
 ## Imported Documents

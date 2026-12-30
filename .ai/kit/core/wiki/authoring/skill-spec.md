@@ -27,7 +27,9 @@ A skill is an executable procedure with a stable input and output: ordered steps
 | What must or must not be true | Wiki page (policy) |
 | How to do a task, step by step, with inputs and outputs | Skill |
 
-A skill links to the policy it applies instead of restating it. Example: `git-commit` says "compose the message per «Commit Convention» in git-workflow.md"; it does not copy the convention.
+A skill links to the policy it applies instead of restating it. Example: `git-conflict-resolve` says "merge the base into the head per «Integrating Base Changes»"; it does not copy the rules.
+
+Write a skill only for steps a model does not find by itself: this project's or the kit's own order, a tool's behavior, an outside service, or a point where the user decides. A general method, such as diagnosing a bug or writing a test, is no skill, however well it is described; a policy inside it goes to the page that owns the policy. When in doubt, run the task without the skill first, per «Calibration Procedure» in [model-calibration.md](../evolution/model-calibration.md).
 
 ## Categories
 
@@ -36,15 +38,16 @@ A skill links to the policy it applies instead of restating it. Example: `git-co
 |---|---|
 | `git` | Local Git operations: branches, commits, conflicts |
 | `github` | Hosting-platform operations: issues, pull requests, reviews on the platform. Inactive when `hosting.platform` is `"none"` |
-| `code-change` | Procedures that change code safely: refactor, migrate, upgrade, diagnose, test, optimize |
+| `code-change` | Procedures for a kind of code change, such as a dependency upgrade |
 | `review` | Review procedures for each review lens |
-| `docs` | Project documentation and decision records |
+| `docs` | Project documentation |
 | `localization` | Translation and localization into other languages |
 | `kit` | Creating, auditing, installing, updating, and evolving the kit and its overlay |
 | `planning` | Decomposition, plans, settling open decisions, onboarding to a codebase |
 | `product` | Requirements and specification work, and judging content ideas before adoption |
 | `release` | Versioning and release execution |
 | `ops` | CI and operational diagnosis |
+| `art` | Making artwork for games and other products, such as 3D models and their textures |
 
 ## Frontmatter
 
@@ -57,7 +60,7 @@ Write values per «Frontmatter Form» in [README.md](README.md).
 | `category` | yes | A value from «Categories» |
 | `volatility` | core skills | See «Metadata» in [freshness-policy.md](../evolution/freshness-policy.md), which makes it optional on project skills |
 | `reviewed` | core skills | `YYYY-MM-DD` |
-| `scope` | no | `kit-repo`: the skill is active only in the kit's own repository, so installed projects neither render nor catalog it. Set it when «Do Not Use When» rules out every installed project. `opt-in`, for core skills only: the skill is active only in a project whose profile names it in `[skills].enabled`; `"*"` and `"@<category>"` leave it out. Set it when a project must choose the skill first, for example because it sends content to an outside service |
+| `scope` | no | `kit-repo`: the skill is active only in the kit's own repository, so installed projects neither render nor catalog it. Set it when «Do Not Use When» rules out every installed project. `opt-in`, for core skills only: the skill is active only in a project whose profile names it in `[skills].enabled`; `"*"` and `"@<category>"` leave it out. Set it when a project must choose the skill first, for example because it sends content to an outside service, or because it needs a program most projects do not use, such as Blender |
 | `targets` | no | The tool targets the skill is rendered for, of those that have a skill folder: `claude`, `codex`, `copilot`, `antigravity`. Without it, the skill is rendered for each of them that the project uses. Set it when the steps need something only these tools have. Another tool that reads the same folder still sees the skill, so «Do Not Use When» rules that case out too |
 
 Only `name` and `description` are rendered into tool folders; the other fields are kit metadata.

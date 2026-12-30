@@ -15,7 +15,7 @@ reviewed: 2026-12-23
 ## Do Not Use When
 - The new version is not in the repository yet → `document-import` first.
 - The repository holds only one version of the document → `requirements-spec-write`; there is nothing to compare.
-- The project's own behavior changed and its docs must follow → `project-docs-sync`.
+- The project's own behavior changed and its docs must follow → «Doc Sync Rule» in [documentation.md](../../wiki/workflows/documentation.md).
 - The work items are settled and need units and owners → `work-decompose`.
 
 ## Inputs

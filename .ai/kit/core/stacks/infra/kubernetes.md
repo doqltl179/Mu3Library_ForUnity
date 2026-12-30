@@ -12,27 +12,20 @@ sources: ["https://kubernetes.io/docs/home/", "https://kubernetes.io/docs/concep
 # Kubernetes
 
 ## Detect
-- Packaging: plain manifests, Helm (`Chart.yaml`, `values*.yaml`, `templates/`), or Kustomize (`kustomization.yaml`, often `base/` and `overlays/`). Edit the source the project renders from, never rendered output.
 - GitOps controllers (for example Argo CD `Application` or Flux `Kustomization` resources): changes deploy by merging to Git, and live edits are reverted.
 - Target cluster versions: `kubeVersion` in `Chart.yaml`, CI config, or `kubectl version` (read-only). Every API version used must exist in every target cluster.
 - Current context and namespace: `kubectl config current-context`; confirm both before any command that talks to a cluster.
-- Policy and validation: Pod Security Admission namespace labels, admission policy engines (for example Kyverno or Gatekeeper), schema tools (for example kubeconform).
-- Secret management: Sealed Secrets, SOPS, External Secrets, or a cloud secret store.
 
 ## Conventions
 - Set CPU and memory `requests` on every container and a memory `limit`; follow the project's policy on CPU limits.
 - `readinessProbe` gates traffic; `livenessProbe` restarts the container and must check only the process itself, never downstream dependencies; use a `startupProbe` for slow starts instead of long liveness delays.
 - Container `securityContext`: `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities: {drop: ["ALL"]}`, `seccompProfile: {type: RuntimeDefault}` (the Pod Security `restricted` profile).
 - Label with `app.kubernetes.io/name`, `instance`, `version`, `component`, `part-of`, `managed-by`; build selectors only from stable labels (`name`, `instance`).
-- Use ConfigMaps for non-sensitive config and Secrets for credentials. Secret data is only base64-encoded: never commit plaintext Secret manifests; use the project's secret mechanism.
 - Roll pods on config change: Kustomize `configMapGenerator`/`secretGenerator` hash suffixes, or a Helm checksum annotation on the pod template.
 - Deployments: `RollingUpdate` with explicit `maxUnavailable`/`maxSurge`; a `PodDisruptionBudget` for multi-replica services; `terminationGracePeriodSeconds` longer than the app's graceful shutdown.
-- Pin image tags or digests; never `latest`.
 - Set the namespace explicitly (manifest `metadata.namespace`, Kustomize `namespace`, or Helm `--namespace`).
 
 ## Verify
-- Prefer `commands.lint` and `commands.test`.
-- Render: `helm lint <chart>`, `helm template <release> <chart> -f <values>`, `kubectl kustomize <dir>` (or `kustomize build <dir>`).
 - Validate rendered output offline with the project's schema tool, for example `kubeconform -strict -summary`.
 - Against a cluster, after confirming context: `kubectl diff -f <file>` (or `-k <dir>`) and `kubectl apply --dry-run=server -f <file>`; both run server-side validation without persisting.
 - Never run `kubectl apply|create|delete|edit|patch|scale|rollout restart` or `helm install|upgrade|uninstall|rollback` against a cluster without explicit user confirmation.
@@ -40,12 +33,6 @@ sources: ["https://kubernetes.io/docs/home/", "https://kubernetes.io/docs/concep
 ## Pitfalls
 - `kubectl` acts on the current context and namespace; pass `--context` and `-n` explicitly.
 - Changing immutable fields (Deployment `spec.selector`, Job `spec.template`, StatefulSet `volumeClaimTemplates`) fails on apply; it needs delete and recreate, which needs confirmation.
-- YAML typing: quote values that parse as booleans or numbers (`"yes"`, `"on"`, `"0123"`); env var values must be strings.
-- Liveness probes that are too strict cause restart loops under load.
-- Pods without requests are `BestEffort` and are evicted first.
-- APIs removed in newer versions fail to apply; check the deprecation guide and `kubectl api-resources`.
-- `kubectl edit` and live patches drift from Git and are overwritten by the next deploy.
-- Helm: `toYaml` output needs `nindent` matching the surrounding indentation; wrong indentation can render valid but wrong YAML.
 
 ## Version Notes
 - Kubernetes maintains the three most recent minor versions: 1.38 (released 2026-12-16), 1.37, and 1.36. 1.35 enters maintenance mode on 2026-12-28 and reaches end of life on 2027-02-28. Each new minor version changes this list, so read it on kubernetes.io/releases, and check target cluster versions before using new fields (as of 2026-12, per kubernetes.io/releases).

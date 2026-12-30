@@ -18,7 +18,7 @@ Rules every execution owner follows regardless of surface. Surface-specific rule
 
 - how much a change may touch, and cleanup of what it leaves unused: [change-scope.md](change-scope.md),
 - verifying the change: [verification.md](verification.md),
-- the step-by-step procedures: the `dependency-upgrade`, `schema-migration`, `code-migration`, and `refactor-safely` skills.
+- the steps of a version upgrade: the `dependency-upgrade` skill.
 
 ## Dependencies
 
@@ -40,7 +40,7 @@ Rules every execution owner follows regardless of surface. Surface-specific rule
 - Never edit a migration that has been merged or applied anywhere; write a new one.
 - Every migration has a tested rollback, or the plan states why rollback is impossible and how recovery works.
 - Breaking schema changes use expand and contract: add the new shape, migrate readers and writers, backfill in batches, then remove the old shape in a later release.
-- Run data-changing migrations against a copy before any shared environment.
+- Run a database migration on a disposable copy first. Running it anywhere else needs the user's confirmation, which names any step that cannot be undone.
 
 ## Generated Code
 

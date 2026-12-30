@@ -14,7 +14,7 @@ reviewed: 2026-10-09
 
 ## Do Not Use When
 - No release was requested → report release readiness instead of releasing.
-- Adding an Unreleased changelog entry for one change → `project-docs-sync`.
+- Adding an Unreleased changelog entry for one change → «Changelog» in [documentation.md](../../wiki/workflows/documentation.md).
 - CI is failing on the branch the release starts from (`policy.integration_branch`, or `policy.release_branch` for an urgent fix) → `ci-failure-triage` first.
 - `policy.release_branch` differs from the integration branch and does not exist yet → create it first per «Repository Settings» in [issues-and-prs.md](../../wiki/workflows/issues-and-prs.md), or with `hosting.platform = "none"` the same way after the user confirms.
 
@@ -32,7 +32,7 @@ reviewed: 2026-10-09
 6. Finalize each changelog in scope per «Changelog Finalization» in release.md; skip this step when the project keeps none.
 7. Bump every version declaration: find them with `rg -n "<current-version>" .`, and change only the project's own version fields, never dependency versions.
 8. Run `commands.build` and `commands.test` and record results per «Evidence Format» in [verification.md](../../wiki/workflows/verification.md). Stop on any failure.
-9. Commit with `git-commit`. With `hosting.platform = "github"`, open the pull request into the integration branch with `github-pr-create`, and wait until it merges; when `policy.release_branch` differs, open the promotion pull request per «Promotion» in release.md (`gh pr create --base <release_branch> --head <integration_branch>`), whose body asks for a merge commit, wait until it merges, and confirm it was merged that way with the check there. With `"none"`, merge the version branch into the integration branch per «Scaling The Order» in [request-lifecycle.md](../../wiki/operating-model/request-lifecycle.md); when `policy.release_branch` differs, promote per «Promotion» in release.md.
+9. Commit. With `hosting.platform = "github"`, open the pull request into the integration branch with `github-pr-create`, and wait until it merges; when `policy.release_branch` differs, open the promotion pull request per «Promotion» in release.md (`gh pr create --base <release_branch> --head <integration_branch>`), whose body asks for a merge commit, wait until it merges, and confirm it was merged that way with the check there. With `"none"`, merge the version branch into the integration branch per «Scaling The Order» in [request-lifecycle.md](../../wiki/operating-model/request-lifecycle.md); when `policy.release_branch` differs, promote per «Promotion» in release.md.
 10. Draft the tag and release notes per «Tags And Notes» in release.md for the commit on `policy.release_branch` that «Release Unit» there says to tag. Create the annotated tag locally: `git tag -a <tag> <commit> --cleanup=verbatim -F <notes-file>`; the default cleanup deletes lines starting with `#`, such as the notes' Markdown headings.
 11. Show the user the version, tag, commit ID, notes, and publish targets, and get explicit confirmation per «Confirm Before Irreversible Or Outward Actions» in [integrity.md](../../wiki/principles/integrity.md). Approval covers only the actions shown.
 12. After confirmation, push the tag (`git push origin <tag>`) and publish per «Publishing» in release.md. Verify the result, for example `gh release view <tag>` with `hosting.platform = "github"`, or `git ls-remote --tags origin <tag>` with `"none"`.

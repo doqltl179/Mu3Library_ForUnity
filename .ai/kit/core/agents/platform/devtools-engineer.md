@@ -36,7 +36,7 @@ Mission: make a fresh checkout build, lint, and run with one documented command,
 - The documented setup command succeeds in a fresh environment.
 
 ## Skills
-- `dependency-upgrade`, `refactor-safely`, `code-migration`, `bug-diagnose`, `project-docs-sync`
+- `dependency-upgrade`
 
 ## Output
 - Tooling changes with the commands developers now run, setup verified on a fresh environment, and build-time numbers when build configuration changed.

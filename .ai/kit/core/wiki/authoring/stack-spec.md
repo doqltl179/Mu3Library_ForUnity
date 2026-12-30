@@ -6,7 +6,7 @@ reviewed: 2026-10-09
 
 # Stack Pack Spec
 
-A stack pack holds the knowledge an owner needs to work correctly in one language, framework, or infrastructure tool. Packs are composed into agents through the project binding and rendered as path-scoped rules for tools that support them.
+A stack pack holds what a capable model gets wrong or cannot know when it works in one language, framework, or infrastructure tool. Packs are composed into agents through the project binding and rendered as path-scoped rules for tools that support them.
 
 ## When
 
@@ -52,13 +52,13 @@ Write values per «Frontmatter Form» in [README.md](README.md).
 - <how to learn the project's actual setup: config files, versions, package manager, scripts>
 
 ## Conventions
-- <durable, idiomatic rules an expert follows>
+- <choices between valid options, and rules that agents break without them>
 
 ## Verify
-- <typical checks; prefer the profile's `commands.*` when set>
+- <checks that are easy to miss, and commands that need the user's confirmation>
 
 ## Pitfalls
-- <mistakes agents commonly make in this stack, each with the correct alternative>
+- <surprising behavior of the tool, each with the correct alternative>
 
 ## Version Notes
 - <version-sensitive fact> (as of <YYYY-MM>, per <source>)
@@ -66,7 +66,9 @@ Write values per «Frontmatter Form» in [README.md](README.md).
 
 ## Rules
 
-- Lead with `Detect`: the project's real configuration outranks the pack's defaults.
-- Prefer durable conventions. Put anything that changes between releases in `Version Notes` with a date and source, so freshness review can find it.
+- Write a line only when it changes what a capable model does: a fact that depends on a version, surprising behavior of the tool, a choice between valid options, or a confirmation before a command touches a real resource. Leave out common idioms, beginner mistakes, standard commands, and files every project of the stack has. When unsure, give a subagent a small task without the line and read the result; keep the line when the result breaks it. A dispatched owner asks the main session to run that trial.
+- Leave out a section that has no such line.
+- The project's real configuration outranks the pack's defaults; `Detect` comes first where the pack has one.
+- Put anything that changes between releases in `Version Notes` with a date and source, so freshness review can find it.
 - Do not restate surface boundaries or general engineering rules; agent cards and wiki pages own those.
 - Packs may be auto-loaded whenever a matching file is touched, so keep them within the budget in [context-budget.md](../operating-model/context-budget.md) and keep `applies_to` narrow.

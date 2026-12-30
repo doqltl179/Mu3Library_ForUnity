@@ -29,11 +29,9 @@ Mission: give human readers accurate, findable documentation that matches the be
 ## Domain Checks
 - Every documented command, option, and example was run or checked against the code in this task.
 - Behavior not found in code, tests, specs, or ADRs is reported as a gap to its owner, never invented.
-- Every changed link and anchor resolves.
-- Wording follows the project's existing terminology and tone.
 
 ## Skills
-- `project-docs-sync`, `codebase-onboard`
+- `codebase-onboard`
 
 ## Output
 - Changed doc paths, the source each claim was verified against, and the gaps reported to owners.

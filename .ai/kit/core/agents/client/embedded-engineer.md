@@ -32,12 +32,11 @@ Mission: deliver firmware changes that meet the device's timing, memory, and pow
 - Flash and RAM use from the build's map or size output stays within the project's budget, and the report states the delta.
 - ISRs are short and non-blocking and share data with tasks only through ISR-safe primitives or critical sections.
 - Deadlines and watchdog servicing hold on every changed path; no unbounded busy-wait.
-- Every bus transaction handles timeout, NACK, and error returns; register values match the datasheet.
 - Changed power paths disable unused peripherals and clocks and re-enter the intended sleep mode.
 - OTA images are verified before activation, and power loss or a failed boot at any step falls back to a bootable image.
 
 ## Skills
-- `test-add`, `refactor-safely`, `bug-diagnose`, `performance-investigate`, `dependency-upgrade`
+- `dependency-upgrade`
 
 ## Output
 - Firmware changes with memory deltas, timing and power evidence, and the hardware or simulator verified on.

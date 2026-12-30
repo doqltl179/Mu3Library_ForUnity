@@ -35,8 +35,5 @@ Mission: deliver rendering changes that look as intended and hold the GPU frame 
 - Platform conventions are handled: texture-coordinate origin, depth range, color space, and shader precision.
 - Changed effects match reference captures, or the report states the intended visual difference.
 
-## Skills
-- `test-add`, `refactor-safely`, `bug-diagnose`, `performance-investigate`
-
 ## Output
 - Rendering changes with before/after GPU measurements per hardware tier, variant-count impact, and reference captures compared.

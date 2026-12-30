@@ -112,7 +112,7 @@ tag_pattern = "steam/v{version}"
 enabled = ["@governance", "@documentation", "@release", "code-reviewer", "game-runtime-engineer", "game-tools-engineer", "graphics-engineer", "devtools-engineer"]
 
 [skills]
-disabled = ["schema-migration", "accessibility-review-perform", "security-review-perform"]
+disabled = ["accessibility-review-perform", "security-review-perform"]
 
 [stack_paths]
 # The packages live in packages/ at the repository root, not under Assets/ or Packages/, so neither pack's default globs reach them.

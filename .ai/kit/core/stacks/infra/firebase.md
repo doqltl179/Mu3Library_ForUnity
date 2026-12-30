@@ -17,16 +17,12 @@ sources: ["https://firebase.google.com/docs/cli", "https://firebase.google.com/s
 - Functions: language and SDKs (`functions/package.json` with `firebase-functions` and `firebase-admin`, or `functions/requirements.txt`), runtime (`engines.node` or `runtime` in `firebase.json`), and 1st or 2nd gen per function.
 - Firestore databases (default or named) and edition (Standard or Enterprise; Enterprise does not create single-field indexes automatically).
 - Flutter: `lib/firebase_options.dart` from `flutterfire configure` and the Firebase plugins in `pubspec.yaml`. Unity: `.unitypackage` imports under `Assets/Firebase` or UPM `.tgz` entries in `Packages/manifest.json`, External Dependency Manager, and `google-services.json` and `GoogleService-Info.plist` under `Assets/`.
-- Other products in use, each following its official docs: Remote Config, Analytics, Hosting (static) or App Hosting (server-rendered), Realtime Database (`database.rules.json`), SQL Connect (`dataconnect/`), App Check.
-- Whether Terraform provisions the Firebase projects and apps, and whether through the `google` or `google-beta` provider; follow the `terraform` pack for those files.
 
 ## Conventions
 - Develop and test against the Emulator Suite: `firebase emulators:start`, or `firebase emulators:exec "<test command>"` in CI. A project ID starting with `demo-` reaches only emulators; persist seed data with `--import <dir> --export-on-exit`.
 - Deploy only what changed: `--only firestore:rules`, `storage`, `functions:<name>`, or `functions:<codebase>`. Rules files in the repository are the source of truth: a CLI deploy overwrites console edits, a release takes several minutes to propagate, and reverting means redeploying the previous file from version control.
 - Security Rules: `rules_version = '2';`, deny by default, grant per path from `request.auth`, and validate `request.resource.data` (allowed keys, types, sizes) on create and update; `resource` is the stored document.
-- Rules are not filters: a query must constrain itself to documents the rules allow, or the whole query is denied.
 - Keep `get()` and `exists()` lookups in rules few (10 per request, 20 per transaction or batch); prefer custom claims or fields on the document itself.
-- Storage rules check `request.auth`, `request.resource.size`, and `request.resource.contentType`.
 - Firestore data: documents stay under 1 MiB; avoid monotonically increasing document IDs and sequentially increasing indexed fields, which create hotspots; load bulk data with a bulk writer, not oversized batches.
 - Keep composite indexes in `firestore.indexes.json`; export the deployed ones with `firebase firestore:indexes` before editing it.
 - Give every client query a `limit`, and detach listeners when their screen or object goes away; each change a listener receives is billed.
@@ -35,23 +31,17 @@ sources: ["https://firebase.google.com/docs/cli", "https://firebase.google.com/s
 - `minInstances` bills while idle; keep it at 0 outside production through a per-environment param.
 - Authorize server-side with `verifyIdToken` (`checkRevoked` for sensitive actions) or Security Rules; custom claims stay under 1000 bytes and reach clients only after a token refresh.
 - App Check: watch its metrics before enforcing (enforcement takes up to 15 minutes), set `enforceAppCheck: true` on callables, and use the debug provider in CI.
-- Flutter: `await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` before any Firebase call; re-run `flutterfire configure` after adding a platform or product.
 - Unity: gate every Firebase call on `FirebaseApp.CheckAndFixDependenciesAsync().ContinueWithOnMainThread(...)` returning `DependencyStatus.Available`; install all Firebase packages with one method and one version.
 - Crashlytics: in Flutter set `FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError` and report `PlatformDispatcher.instance.onError` with `fatal: true`. Upload symbols where it is not automatic: Flutter `--split-debug-info` and Unity Android IL2CPP ("Create symbols.zip") need `firebase crashlytics:symbols:upload --app=<app-id> <path>`.
 - FCM: send through the Admin SDK (HTTP v1); store each registration with a timestamp, treat one silent for a month as stale, and delete it on `UNREGISTERED` (404). Request `POST_NOTIFICATIONS` on Android 13+, upload an APNs auth key for iOS, and keep payloads within 4096 bytes.
 
 ## Verify
 - Rules: tests with `@firebase/rules-unit-testing` (`assertSucceeds` and `assertFails` for each allowed and denied case), run through `firebase emulators:exec --only firestore,storage "<test command>"`.
-- Functions: the language pack's lint and tests, then the emulator flow that triggers them.
 - Never run commands against a real project (`deploy`, `firestore:delete`, `functions:delete`, `auth:import`, `database:set` or `remove`) without explicit user confirmation.
 
 ## Pitfalls
-- Opening rules (`allow read, write: if true;` or expiring test-mode rules) to silence a client error; write the narrow rule and its test.
-- Checking `resource.data` on create, where no stored document exists; use `request.resource.data`.
-- Trusting client-sent `uid`, role, or price fields; derive them from `request.auth` or server code. The Admin SDK bypasses Security Rules, so functions validate their own inputs.
 - A non-interactive `firebase deploy --force` deletes deployed indexes missing from `firestore.indexes.json`.
 - Storage rules' `firestore.get()` reads only the default database, and each read is billed.
-- In Unity, calling Firebase before the dependency check completes, or touching Unity objects from a continuation that is not on the main thread.
 
 ## Version Notes
 - firebase-tools 16 requires Node 22+, and its emulators require Java 25+; version 15 accepted Node 20+ and Java 21+, so raise both in CI together with the CLI. Version 16 also drops the top-level `firebase` and `rules` keys of `firebase.json` and deprecates the Firebase Extensions commands (`ext:*`) (as of 2026-12, per the CLI release notes and docs).

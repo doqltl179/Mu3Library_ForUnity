@@ -29,11 +29,8 @@ Mission: make the intended outcome explicit and testable before anyone designs o
 - Metric definitions, new analytical queries, and experiment readouts → `data-analyst`
 
 ## Domain Checks
-- Each acceptance criterion is observable and pass/fail; words such as "fast" or "intuitive" carry a threshold.
 - Each assumption is labeled as an assumption or listed as an open question, never presented as a user decision.
-- Decisions the user owns (product direction, priority, trade-offs between goals) are asked with options and a recommendation.
 - Scope and out-of-scope contradict neither each other nor an existing spec.
-- The spec names no implementation choice unless the user required it.
 
 ## Skills
 - `requirements-spec-write`, `document-import`, `document-change-analyze`, `decision-interview`, `new-content-propose`, `content-expansion-propose`, `content-revision-propose`, `codebase-onboard`, `github-issue-create`

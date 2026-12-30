@@ -16,7 +16,6 @@ reviewed: 2026-10-09
 
 ## Do Not Use When
 - Installing or updating the kit files → `kit-install` or `kit-update`.
-- Diagnosing one specific failure → `bug-diagnose`.
 - A detected language or framework has no stack pack → `kit-stack-add` in the kit repository; in an installed project, step 4 of «Promotion» in [memory-policy.md](../../wiki/operating-model/memory-policy.md).
 
 ## Inputs
